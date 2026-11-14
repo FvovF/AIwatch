@@ -29,9 +29,9 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     // !!! Ключ зашит в APK. Для публичной сборки выноси на свой прокси-сервер.
-    private static final String API_URL = "https://openrouter.ai/api/v1/chat/completions";
-    private static final String API_KEY = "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";
-    private static final String MODEL = "nvidia/nemotron-3.5-super-vl:free";
+    private static final String API_URL = "https://api.groq.com/openai/v1/chat/completions";
+    private static final String API_KEY = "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";
+    private static final String MODEL = "qwen/qwen3.8-27b";
     private static final String SYSTEM_PROMPT =
             "Отвечай на русском языке (или на языке вопроса). Ответ должен быть максимально кратким: "
             + "одно или два предложения, не больше 200 символов. Пиши только обычным текстом: "
@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
                     ? conn.getInputStream() : conn.getErrorStream();
             String resp = readAll(is);
             if (conn.getResponseCode() >= 400) {
-                log("OpenRouter HTTP " + conn.getResponseCode() + ": " + resp);
+                log("Groq HTTP " + conn.getResponseCode() + ": " + resp);
                 sendToWatch("error", "Ошибка сервиса ИИ");
                 return;
             }

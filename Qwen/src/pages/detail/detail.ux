@@ -1,14 +1,9 @@
 <template>
   <div class="page">
-    <text class="label">ЗАПРОС</text>
-    <text class="query">{{ query }}</text>
-    <text class="label">ОТВЕТ</text>
+    <text class="title" onclick="goBack">Ответ:</text>
     <scroll class="answer-scroll" scroll-y="true">
       <text class="answer">{{ answer }}</text>
     </scroll>
-    <div class="back" onclick="goBack">
-      <text class="back-icon">←</text>
-    </div>
   </div>
 </template>
 
@@ -67,21 +62,16 @@ export default {
 .page {
   flex-direction: column;
   background-color: #000000;
-  padding: 10px;
+  padding: 14px 14px 10px 14px;
 }
 
-.label {
-  font-size: 13px;
-  color: #1657f0;
-  text-align: left;
-  margin-bottom: 4px;
-}
-
-.query {
-  font-size: 16px;
-  color: #aaaaaa;
-  text-align: left;
-  margin-bottom: 10px;
+.title {
+  width: 100%;
+  font-size: 24px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 12px;
 }
 
 .answer-scroll {
@@ -90,26 +80,10 @@ export default {
 }
 
 .answer {
+  width: 100%;
   font-size: 20px;
-  color: #ffffff;
-  text-align: left;
-}
-
-.back {
-  height: 44px;
-  width: 120px;
-  align-self: center;
-  justify-content: center;
-  align-items: center;
-  border-radius: 16px;
-  background-color: #353537;
-  margin-top: 8px;
-}
-
-.back-icon {
-  font-size: 22px;
   font-weight: bold;
   color: #ffffff;
-  text-align: center;
+  text-align: left;
 }
 </style>

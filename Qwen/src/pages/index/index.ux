@@ -15,7 +15,7 @@
 
       <list-item class="item tools-item" type="tools">
         <div class="key tool tool-gap" onclick="addSpace">
-          <text class="tool-icon">ˮ ˮ</text>
+          <text class="tool-icon">{{ spaceIcon }}</text>
         </div>
         <div class="key tool" onclick="backspace">
           <text class="tool-icon">&lt;_</text>
@@ -43,7 +43,8 @@ const MAX_LEN = 300
 export default {
   private: {
     input: "",
-    rows: []
+    rows: [],
+    spaceIcon: "'   '"
   },
 
   onInit() {
@@ -107,30 +108,31 @@ export default {
 }
 
 .send-item {
-  height: 58px;
+  height: 74px;
+  padding-top: 20px;
   flex-direction: row;
   justify-content: center;
   align-items: center;
 }
 
 .send {
-  height: 46px;
+  height: 54px;
   width: 130px;
   justify-content: center;
   align-items: center;
-  border-radius: 23px;
-  background-color: #0a84ff;
+  border-radius: 27px;
+  background-color: #5048c6;
 }
 
 .send-icon {
-  font-size: 26px;
+  font-size: 34px;
   font-weight: bold;
   color: #ffffff;
   text-align: center;
 }
 
 .display-item {
-  height: 86px;
+  height: 94px;
 }
 
 .display-box {
@@ -139,6 +141,7 @@ export default {
   padding: 10px 12px;
   border-radius: 18px;
   background-color: #3a3a3c;
+  margin-top: 18px;
   justify-content: flex-start;
   align-items: flex-start;
 }
@@ -151,8 +154,9 @@ export default {
 }
 
 .tools-item {
-  height: 68px;
+  height: 94px;
   flex-direction: row;
+  align-items: flex-start;
 }
 
 .key {
@@ -165,14 +169,16 @@ export default {
 .tool {
   flex: 1;
   height: 58px;
+  margin-top: 18px;
+  margin-bottom: 18px;
 }
 
 .tool-gap {
-  margin-right: 8px;
+  margin-right: 18px;
 }
 
 .row {
-  height: 68px;
+  height: 72px;
   flex-direction: row;
   align-items: center;
 }
@@ -180,7 +186,8 @@ export default {
 .letter {
   flex: 1;
   height: 54px;
-  margin-right: 8px;
+  margin-right: 12px;
+  margin-bottom: 18px;
 }
 
 .letter-last {

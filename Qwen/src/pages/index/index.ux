@@ -1,0 +1,173 @@
+<template>
+  <div class="page">
+    <text class="display">{{ input }}</text>
+
+    <div class="send" onclick="onSend">
+      <text class="send-icon">→</text>
+    </div>
+
+    <div class="tools">
+      <div class="key tool" onclick="addSpace">
+        <text class="tool-icon">ˮ</text>
+      </div>
+      <div class="key tool" onclick="backspace">
+        <text class="tool-icon">&lt;_</text>
+      </div>
+    </div>
+
+    <list class="alphabet">
+      <list-item class="row" for="{{rows}}" tid="key" type="row">
+        <div class="key letter" onclick="addLetter($item.a)">
+          <text class="letter-icon">{{ $item.a }}</text>
+        </div>
+        <div class="key letter" onclick="addLetter($item.b)">
+          <text class="letter-icon">{{ $item.b }}</text>
+        </div>
+      </list-item>
+    </list>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+
+const ALPHABET = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+const MAX_LEN = 300
+
+export default {
+  private: {
+    input: "",
+    rows: []
+  },
+
+  onInit() {
+    const rows = []
+    for (let i = 0; i < ALPHABET.length; i += 2) {
+      rows.push({ key: i, a: ALPHABET[i], b: ALPHABET[i + 1] || "" })
+    }
+    this.rows = rows
+  },
+
+  addLetter(letter) {
+    if (!letter || this.input.length >= MAX_LEN) return
+    this.input += letter
+  },
+
+  addSpace() {
+    if (this.input.length >= MAX_LEN || !this.input) return
+    if (!this.input.endsWith(" ")) this.input += " "
+  },
+
+  backspace() {
+    this.input = this.input.slice(0, -1)
+  },
+
+  onSend() {
+    if (!this.input) return
+    const query = this.input
+    const app = this.$app.$def
+    app.lastAnswer = null
+    const conn = app.conn
+    conn.send({
+      data: { type: "query", text: query },
+      fail: (d, code) => {
+        console.log(`send fail: ${JSON.stringify(d)}, code=${code}`)
+      }
+    })
+    router.push({
+      uri: "/pages/detail",
+      params: { query }
+    })
+  }
+}
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  background-color: #000000;
+  padding: 8px 10px 0 10px;
+}
+
+.display {
+  height: 44px;
+  width: 100%;
+  font-size: 16px;
+  color: #ffffff;
+  text-align: left;
+  margin-bottom: 6px;
+}
+
+.send {
+  height: 44px;
+  width: 120px;
+  align-self: center;
+  justify-content: center;
+  align-items: center;
+  border-radius: 16px;
+  background-color: #1657f0;
+  margin-bottom: 8px;
+}
+
+.send-icon {
+  font-size: 24px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+.tools {
+  flex-direction: row;
+  margin-bottom: 8px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.key {
+  justify-content: center;
+  align-items: center;
+  border-radius: 14px;
+  background-color: #353537;
+}
+
+.tool {
+  flex: 1;
+  height: 56px;
+  margin-left: 4px;
+  margin-right: 4px;
+}
+
+.tool-icon {
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+.alphabet {
+  flex: 1;
+  width: 100%;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.row {
+  flex-direction: row;
+  height: 64px;
+  margin-bottom: 8px;
+}
+
+.letter {
+  flex: 1;
+  height: 56px;
+  margin-left: 4px;
+  margin-right: 4px;
+}
+
+.letter-icon {
+  font-size: 26px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+</style>

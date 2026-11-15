@@ -10,6 +10,8 @@
 <script>
 import router from "@system.router"
 
+const RESEND_AT = [15000, 45000, 105000]
+
 export default {
   public: {
     query: ""
@@ -18,7 +20,9 @@ export default {
   private: {
     answer: "Жду ответ с телефона...",
     timer: null,
-    sentAt: 0
+    sentAt: 0,
+    tries: 0,
+    done: false
   },
 
   onInit() {
@@ -47,8 +51,27 @@ export default {
   checkAnswer() {
     const msg = this.$app.$def.lastAnswer
     if (msg && msg.ts >= this.sentAt) {
-      this.answer = msg.text
-      this.stopTimer()
+      if (msg.type === "status") {
+        // промежуточный статус от телефона — показываем, но ждём дальше
+        if (!this.done) this.answer = msg.text
+      } else {
+        this.done = true
+        this.answer = msg.text
+        this.stopTimer()
+        return
+      }
+    }
+    // телефон мог быть выключен или потерять связь — повторяем запрос
+    if (!this.done && this.tries < RESEND_AT.length && Date.now() - this.sentAt >= RESEND_AT[this.tries]) {
+      this.tries++
+      this.answer = "Нет связи, повторяю..."
+      const conn = this.$app.$def.conn
+      if (conn) {
+        conn.send({
+          data: { type: "query", text: this.query },
+          fail: () => {}
+        })
+      }
     }
   },
 

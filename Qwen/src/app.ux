@@ -23,7 +23,7 @@ export default {
       console.log("interconnect message: " + data.data)
       try {
         const msg = JSON.parse(data.data)
-        if (msg.type === "answer" || msg.type === "error") {
+        if (msg.type === "answer" || msg.type === "error" || msg.type === "status") {
           this.lastAnswer = { type: msg.type, text: msg.text, ts: Date.now() }
         }
       } catch (e) {

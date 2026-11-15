@@ -47,9 +47,9 @@ import java.util.Set;
  */
 public class BridgeService extends Service {
 
-    // !!! Ключ зашит в APK. Для публичной сборки выноси на свой прокси-сервер.
+    // Ключ больше не зашит в APK — вводится на главном экране и хранится
+    // в SharedPreferences ("bridge" → "api_key").
     private static final String API_URL = "https://api.groq.com/openai/v1/chat/completions";
-    private static final String API_KEY = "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";
     private static final String MODEL = "qwen/qwen3.8-27b";
     private static final String SYSTEM_PROMPT =
             "Отвечай на русском языке (или на языке вопроса). Ответ должен быть максимально кратким: "
@@ -121,10 +121,22 @@ public class BridgeService extends Service {
             try {
                 startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
             } catch (Exception e) {
-                startForeground(NOTIF_ID, n);
+                // на некоторых прошивках тип connected_device не даёт подняться без часов
+                try {
+                    startForeground(NOTIF_ID, n);
+                } catch (Exception ignored) {
+                    // не поднялись — обязаны остановиться, иначе Android уронит процесс
+                    stopSelf();
+                    return;
+                }
             }
         } else {
-            startForeground(NOTIF_ID, n);
+            try {
+                startForeground(NOTIF_ID, n);
+            } catch (Exception ignored) {
+                stopSelf();
+                return;
+            }
         }
         log("Мост запущен, ищу часы...");
         log("Совет: на Xiaomi/MiUI разреши этому приложению Автозапуск и поставь 'Нет ограничений' в экономии батареи");
@@ -249,6 +261,12 @@ public class BridgeService extends Service {
     }
 
     private void process(Pending p) {
+        if (apiKey().isEmpty()) {
+            log("API-ключ не введён — открой приложение и введи ключ на главном экране");
+            sendToWatch("error", "Нет API-ключа. Открой приложение на телефоне и введи его");
+            inFlight.remove(p.text);
+            return;
+        }
         if (!isInternetAvailable()) {
             if (p.retries >= MAX_NET_RETRIES) {
                 log("Интернета нет слишком долго, запрос отменён: " + p.text);
@@ -289,7 +307,7 @@ public class BridgeService extends Service {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(60000);
             conn.setRequestProperty("Content-Type", "application/json");
-            conn.setRequestProperty("Authorization", "Bearer " + API_KEY);
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey());
             conn.setDoOutput(true);
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(body.toString().getBytes(StandardCharsets.UTF_8));
@@ -389,6 +407,11 @@ public class BridgeService extends Service {
         }
         android.net.NetworkInfo info = cm.getActiveNetworkInfo();
         return info != null && info.isConnected();
+    }
+
+    /** Ключ читаем при каждом запросе — сохранённый на экране действует сразу. */
+    private String apiKey() {
+        return getSharedPreferences("bridge", MODE_PRIVATE).getString("api_key", "");
     }
 
     // ----- отправка на часы -----

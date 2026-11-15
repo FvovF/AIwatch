@@ -1,6 +1,8 @@
 package com.application.watch.demo;
 
 import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -9,6 +11,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -20,9 +24,12 @@ import java.util.List;
  */
 public class MainActivity extends Activity implements BridgeService.UiListener {
 
+    private static boolean btPrompted = false;
+
     private TextView statusView;
     private TextView logView;
     private ScrollView logScroll;
+    private EditText apiKeyView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,8 +38,18 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         statusView = findViewById(R.id.status);
         logView = findViewById(R.id.log);
         logScroll = findViewById(R.id.log_scroll);
+        apiKeyView = findViewById(R.id.api_key);
+        SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
+        apiKeyView.setText(prefs.getString("api_key", ""));
+        findViewById(R.id.save_key).setOnClickListener(v -> {
+            prefs.edit().putString("api_key", apiKeyView.getText().toString().trim()).apply();
+            appendLog("API-ключ сохранён");
+        });
         startBridge();
         askPermissionsOnce();
+        checkBluetooth();
+        appendLog("Напоминание: NotifyForXiaomi (com.mc.xiaomi1) должен работать в фоне, "
+                + "иначе уведомления не пересылаются. Открой его и разреши автозапуск.");
     }
 
     @Override
@@ -42,6 +59,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         statusView.setText(BridgeService.currentStatus());
         logView.setText("");
         for (String line : BridgeService.snapshotLog()) appendLog(line);
+        checkBluetooth();
     }
 
     @Override
@@ -80,6 +98,28 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                 } catch (Exception ignored) {
                 }
             }
+        }
+    }
+
+    /** Bluetooth включить программно нельзя — показываем панель, чтобы включили вручную. */
+    private void checkBluetooth() {
+        if (btPrompted) return;
+        try {
+            BluetoothManager bm = (BluetoothManager) getSystemService(BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
+            if (adapter == null || adapter.isEnabled()) return;
+            btPrompted = true;
+            appendLog("Bluetooth выключен — без него часы не подключатся");
+            try {
+                startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception e) {
+            appendLog("Не удалось проверить Bluetooth: " + e.getMessage());
         }
     }
 

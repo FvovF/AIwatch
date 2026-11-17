@@ -3,10 +3,15 @@ package com.application.watch.demo;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.provider.Settings;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -35,9 +40,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -63,6 +70,16 @@ public class BridgeService extends Service {
     private static final long QUEUE_POLL_MS = 10000L;
     private static final int OUTBOX_LIMIT = 10;
 
+    // Канал уведомлений о проблемах подключения (Bluetooth / Notify For Xiaomi)
+    private static final String ALERT_CHANNEL_ID = "alerts";
+    private static final int ALERT_BT_ID = 2;
+    private static final int ALERT_NOTIFY_ID = 3;
+    /** Пакеты, которыми работает мост к часам (основной — Notify For Xiaomi). */
+    private static final String[] NOTIFY_PKGS = {"com.mc.xiaomi1", "com.mc.xiaomi1.huawei"};
+    /** Чтобы уведомления не заваливали шторку — не чаще раза в 10 минут. */
+    private static final long ALERT_COOLDOWN_MS = 10 * 60 * 1000L;
+    private static final Map<String, Long> alertTimes = new HashMap<>();
+
     public interface UiListener {
         void onLog(String line);
 
@@ -83,6 +100,14 @@ public class BridgeService extends Service {
     private boolean netCallbackRegistered = false;
     private boolean queuePolling = false;
     private ConnectivityManager.NetworkCallback netCallback;
+    private int emptyPolls = 0;
+    private Runnable relisten;
+    /** Сколько ждём «оживления» пустого id, прежде чем перезапускать сервис Notify. */
+    private static final long PLACEHOLDER_TIMEOUT_MS = 60000L;
+    /** Максимум перезапусков соединения за жизнь сервиса. */
+    private static final int MAX_REBINDS = 5;
+    private long placeholderSince = 0L;
+    private int rebindTries = 0;
 
     private static final class Pending {
         final String text;
@@ -115,7 +140,9 @@ public class BridgeService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        CrashGuard.install(this);
         createChannel();
+        createAlertChannel();
         Notification n = buildNotification();
         if (Build.VERSION.SDK_INT >= 29) {
             try {
@@ -141,6 +168,7 @@ public class BridgeService extends Service {
         log("Мост запущен, ищу часы...");
         log("Совет: на Xiaomi/MiUI разреши этому приложению Автозапуск и поставь 'Нет ограничений' в экономии батареи");
         main.post(pollNodes);
+        main.postDelayed(watchdog, 8000);
     }
 
     @Override
@@ -173,17 +201,38 @@ public class BridgeService extends Service {
     private final Runnable pollNodes = new Runnable() {
         @Override
         public void run() {
+            // Throwable, а не Exception: без запущенного Notify For Xiaomi / Mi Fitness
+            // SDK может бросить что угодно прямо в этот поток — падать нельзя
             try {
                 Wearable.getNodeApi(BridgeService.this).getConnectedNodes()
                         .addOnSuccessListener(nodes -> main.post(() -> onNodes(nodes)))
                         .addOnFailureListener(e -> main.post(() -> {
-                            setStatus("Нет связи с часами. Открой Mi Fitness и подключи устройство");
+                            setStatus("Нет связи с сервисом часов");
+                            diagnoseWatchLink();
                             pollLater();
                         }));
-            } catch (Exception e) {
-                setStatus("Mi Fitness не найден на этом телефоне");
+            } catch (Throwable e) {
+                setStatus("Сервис часов не отвечает");
+                diagnoseWatchLink();
                 pollLater();
             }
+        }
+    };
+
+    /**
+     * Сторож: если задача опроса зависла (сервис Notify упал/перезапустился
+     * посреди binder-вызова) или поток-исполнитель умер — принудительно
+     * запускаем новый опрос, чтобы статус всегда оживал сам.
+     */
+    private final Runnable watchdog = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                main.removeCallbacks(pollNodes);
+                main.post(pollNodes);
+            } catch (Throwable ignored) {
+            }
+            main.postDelayed(this, 8000);
         }
     };
 
@@ -192,44 +241,282 @@ public class BridgeService extends Service {
         main.postDelayed(pollNodes, 3000);
     }
 
+    // ----- диагностика подключения: вместо падения — уведомление -----
+
+    /** Часы найти не удалось — разбираемся, что именно не так, и сообщаем уведомлением. */
+    private void diagnoseWatchLink() {
+        if (!isBluetoothEnabled()) {
+            setStatus("Bluetooth выключен — включите его, чтобы подключить часы");
+            showAlert(ALERT_BT_ID, "Bluetooth выключен",
+                    "Включите Bluetooth — без него часы не подключатся",
+                    pendingFor(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+            return;
+        }
+        if (!isNotifyInstalled()) {
+            setStatus("Notify For Xiaomi не установлен");
+            showAlert(ALERT_NOTIFY_ID, "Notify For Xiaomi не найден",
+                    "Установите Notify For Xiaomi — он связывает телефон с часами. "
+                            + "Или подключите часы в Mi Fitness",
+                    pendingFor(new Intent(this, MainActivity.class)));
+            return;
+        }
+        setStatus("Часы не подключены. Откройте Notify For Xiaomi и подключите часы");
+        showAlert(ALERT_NOTIFY_ID, "Часы не подключены",
+                "Откройте Notify For Xiaomi и подключите часы. "
+                        + "Если не помогает — проверьте, что Bluetooth включён",
+                pendingFor(openNotifyIntent()));
+    }
+
+    private boolean isBluetoothEnabled() {
+        try {
+            BluetoothManager bm = (BluetoothManager) getSystemService(BLUETOOTH_SERVICE);
+            BluetoothAdapter a = bm == null ? null : bm.getAdapter();
+            return a != null && a.isEnabled();
+        } catch (Throwable e) {
+            return true; // не смогли проверить — не пугаем ложной тревогой
+        }
+    }
+
+    private boolean isNotifyInstalled() {
+        try {
+            PackageManager pm = getPackageManager();
+            for (String pkg : NOTIFY_PKGS) {
+                try {
+                    pm.getPackageInfo(pkg, 0);
+                    return true;
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private PendingIntent pendingFor(Intent intent) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        try {
+            return PendingIntent.getActivity(this, 0, intent, flags);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private Intent openNotifyIntent() {
+        try {
+            Intent i = getPackageManager().getLaunchIntentForPackage(NOTIFY_PKGS[0]);
+            if (i != null) return i;
+        } catch (Throwable ignored) {
+        }
+        return new Intent(this, MainActivity.class);
+    }
+
+    private void createAlertChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(ALERT_CHANNEL_ID,
+                        "Проблемы подключения", NotificationManager.IMPORTANCE_DEFAULT);
+                ch.setDescription("Сообщает, если часы не подключены");
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    private void showAlert(int notifId, String title, String text, PendingIntent pi) {
+        // пока пользователь смотрит на экран приложения, причина и так видна
+        // в статусе на главном экране — уведомление не нужно
+        if (ui != null) {
+            log("Проблема: " + title);
+            return;
+        }
+        // уведомление не чаще раза в ALERT_COOLDOWN_MS на каждый тип проблемы
+        String key = String.valueOf(notifId);
+        long now = System.currentTimeMillis();
+        synchronized (alertTimes) {
+            Long last = alertTimes.get(key);
+            if (last != null && now - last < ALERT_COOLDOWN_MS) return;
+            alertTimes.put(key, now);
+        }
+        try {
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(this, ALERT_CHANNEL_ID)
+                    : new Notification.Builder(this);
+            b.setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setAutoCancel(true);
+            if (pi != null) b.setContentIntent(pi);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(notifId, b.build());
+            log("Проблема: " + title);
+        } catch (Throwable e) {
+            // нет разрешения на уведомления или ещё что-то — в шторку не попадёт,
+            // но статус и лог покажут причину на главном экране
+            log("Не удалось показать уведомление: " + e);
+        }
+    }
+
     private void onNodes(List<Node> nodes) {
-        String id = (nodes == null || nodes.isEmpty()) ? null : nodes.get(0).id;
+        // выбираем узел с настоящим id: пустой id — это заглушка, Notify ещё
+        // не соединился с часами; подписка на такой узел не получит ничего
+        String id = null;
+        boolean placeholder = false;
+        if (nodes != null && !nodes.isEmpty()) {
+            for (Node n : nodes) {
+                if (n == null || n.id == null) continue;
+                if (!n.id.trim().isEmpty()) {
+                    id = n.id;
+                    break;
+                }
+            }
+            if (id == null && nodes.get(0) != null && nodes.get(0).id != null) {
+                id = nodes.get(0).id;
+                placeholder = true;
+            }
+        }
         if (id == null) {
             if (currentNode != null) {
                 log("Часы отключились");
                 currentNode = null;
             }
-            setStatus("Часы не подключены. Жду...");
+            cancelRelisten();
+            // даём пару секунд на соединение, прежде чем пугать уведомлением
+            emptyPolls++;
+            if (emptyPolls >= 2) diagnoseWatchLink();
+            else setStatus("Часы не подключены. Жду...");
             pollLater();
             return;
         }
-        if (id.equals(currentNode)) {
-            pollLater();
-            return;
-        }
+        emptyPolls = 0;
+        boolean sameNode = id.equals(currentNode);
         currentNode = id;
-        setStatus("Часы подключены: " + id);
-        log("Подключено устройство: " + id);
-        startListening();
+        if (!sameNode) {
+            if (placeholder) {
+                setStatus("Часы синхронизируются — Notify соединяется с ними");
+                log("Часы видны, но id пока пустой — Notify ещё соединяется с часами");
+            } else {
+                setStatus("Часы подключены: " + id);
+                log("Подключено устройство: " + id);
+            }
+            startListening();
+            // Notify мог только что подняться и ещё не соединиться с часами —
+            // переподписываемся через 30 секунд, когда он точно готов
+            scheduleRelisten();
+        }
+        if (placeholder) {
+            // если сервис Notify «с холода» так и не соединился с часами —
+            // перезапускаем соединение с ним: сервис пересоздаётся и оживает
+            long now = System.currentTimeMillis();
+            if (placeholderSince == 0) {
+                placeholderSince = now;
+            } else if (now - placeholderSince >= PLACEHOLDER_TIMEOUT_MS) {
+                placeholderSince = now;
+                if (rebindTries < MAX_REBINDS) {
+                    rebindTries++;
+                    log("Сервис Notify не оживает (" + rebindTries + "/" + MAX_REBINDS
+                            + ") — перезапускаю соединение с ним");
+                    rebindClient();
+                } else if (rebindTries == MAX_REBINDS) {
+                    rebindTries++;
+                    setStatus("Откройте Notify For Xiaomi, подключите часы и перезапустите Qwen");
+                    log("Автоматически оживить сервис Notify не удалось");
+                }
+            }
+        } else {
+            placeholderSince = 0;
+        }
         pollLater();
+    }
+
+    /**
+     * Полный перезапуск соединения с сервисом Notify: отвязываемся, сбрасываем
+     * внутренний клиент SDK — при следующем обращении сервис Notify пересоздастся
+     * с чистого листа и обычно соединяется с часами.
+     */
+    private void rebindClient() {
+        try {
+            com.xiaomi.xms.wearable.d client = com.xiaomi.xms.wearable.d.b;
+            if (client != null) {
+                try {
+                    client.c.unbindService(client.i);
+                } catch (Throwable ignored) {
+                }
+            }
+            com.xiaomi.xms.wearable.d.b = null;
+            // свежий сервис не помнит нашу подписку — восстанавливаем её
+            main.post(() -> {
+                if (currentNode != null) startListening();
+                main.removeCallbacks(pollNodes);
+                main.post(pollNodes);
+            });
+        } catch (Throwable e) {
+            log("Не удалось перезапустить соединение: " + e);
+        }
+    }
+
+    /** Повторная подписка на сообщения через 30 секунд после подключения. */
+    private void scheduleRelisten() {
+        cancelRelisten();
+        relisten = () -> {
+            relisten = null;
+            if (currentNode == null) return;
+            log("Переподписываюсь на сообщения (30 сек после подключения)");
+            startListening();
+        };
+        main.postDelayed(relisten, 30000);
+    }
+
+    private void cancelRelisten() {
+        if (relisten != null) {
+            main.removeCallbacks(relisten);
+            relisten = null;
+        }
     }
 
     private void startListening() {
         try {
-            Wearable.getMessageApi(this).removeListener(currentNode);
-        } catch (Exception ignored) {
+            final String node = currentNode;
+            OnMessageReceivedListener listener = (nodeId, message) ->
+                    main.post(() -> onWatchMessage(new String(message, StandardCharsets.UTF_8)));
+            // сначала ДОЖИДАЕМСЯ завершения снятия старой подписки и только потом
+            // регистрируем заново: если послать remove и add одновременно, они
+            // приходят в обратном порядке ("you have registered"), и слушатель
+            // удаляется без повторной регистрации — сообщения перестают доходить
+            Wearable.getMessageApi(this).removeListener(node)
+                    .addOnSuccessListener(aVoid -> main.post(() -> registerListener(node, listener)))
+                    .addOnFailureListener(e -> main.post(() -> registerListener(node, listener)));
+        } catch (Throwable e) {
+            // сервис часов мог умереть прямо между вызовами
+            log("Ошибка подписки на часы: " + e);
+            currentNode = null;
         }
-        OnMessageReceivedListener listener = (nodeId, message) ->
-                main.post(() -> onWatchMessage(new String(message, StandardCharsets.UTF_8)));
-        Wearable.getMessageApi(this).addListener(currentNode, listener)
-                .addOnSuccessListener(aVoid -> main.post(() -> {
-                    log("Слушаю сообщения с часов");
-                    drainOutbox();
-                }))
-                .addOnFailureListener(e -> main.post(() -> {
-                    log("Не удалось подписаться: " + e.getMessage());
-                    currentNode = null;
-                }));
+    }
+
+    private void registerListener(String node, OnMessageReceivedListener listener) {
+        if (node == null || !node.equals(currentNode)) return; // часы отключились/сменились
+        try {
+            Wearable.getMessageApi(this).addListener(node, listener)
+                    .addOnSuccessListener(aVoid -> main.post(() -> {
+                        log("Слушаю сообщения с часов");
+                        drainOutbox();
+                    }))
+                    .addOnFailureListener(e -> main.post(() -> {
+                        String msg = String.valueOf(e.getMessage());
+                        if (msg.contains("registered")) {
+                            // слушатель и так стоит — это не ошибка
+                            log("Слушатель уже зарегистрирован — продолжаю");
+                            drainOutbox();
+                            return;
+                        }
+                        log("Не удалось подписаться: " + e.getMessage());
+                        currentNode = null;
+                    }));
+        } catch (Throwable e) {
+            log("Ошибка подписки на часы: " + e);
+            currentNode = null;
+        }
     }
 
     private void onWatchMessage(String raw) {
@@ -432,7 +719,7 @@ public class BridgeService extends Service {
                         log("Не отправлено на часы: " + e.getMessage());
                         stash(type, text);
                     });
-        } catch (Exception e) {
+        } catch (Throwable e) {
             stash(type, text);
         }
     }

@@ -3,43 +3,149 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/app_name"
+        android:textSize="28sp"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/on_surface"
+        android:letterSpacing="0.01" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/app_subtitle"
+        android:textSize="14sp"
+        android:textColor="@color/on_surface_variant" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:background="@drawable/bg_status_chip"
+        android:paddingStart="14dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp">
+
+        <View
+            android:id="@+id/status_dot"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:background="@drawable/bg_dot" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:textSize="14sp"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/on_secondary_container" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/key_label"
+        android:textSize="12sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.08"
+        android:textColor="@color/on_surface_variant" />
 
     <EditText
         android:id="@+id/api_key"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="API-ключ неросети"
+        android:background="@drawable/bg_text_field"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp"
+        android:hint="@string/key_hint"
         android:inputType="text"
-        android:textSize="14sp" />
+        android:textSize="15sp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/on_surface_variant"
+        android:textCursorDrawable="@null"
+        android:importantForAutofill="no" />
 
     <Button
         android:id="@+id/save_key"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Сохранить ключ" />
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_button_filled"
+        android:foreground="@null"
+        android:stateListAnimator="@null"
+        android:elevation="0dp"
+        android:text="@string/save_key"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.01"
+        android:textColor="@color/on_primary" />
+
+    <Button
+        android:id="@+id/btn_open_notify"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_button_tonal"
+        android:foreground="@null"
+        android:stateListAnimator="@null"
+        android:elevation="0dp"
+        android:text="@string/open_notify"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.01"
+        android:textColor="@color/on_secondary_container" />
 
     <TextView
-        android:id="@+id/status"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        android:text="Часы: поиск подключения..." />
+        android:layout_marginTop="24dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/log_label"
+        android:textSize="12sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.08"
+        android:textColor="@color/on_surface_variant" />
 
     <ScrollView
         android:id="@+id/log_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="12dp">
+        android:background="@drawable/bg_card"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp"
+        android:clipToPadding="false"
+        android:scrollbars="none"
+        android:overScrollMode="never">
 
         <TextView
             android:id="@+id/log"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:fontFamily="monospace" />
+            android:textSize="13sp"
+            android:lineSpacingExtra="4dp"
+            android:fontFamily="monospace"
+            android:textColor="@color/on_surface_variant"
+            android:textIsSelectable="true" />
     </ScrollView>
 </LinearLayout>

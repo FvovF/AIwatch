@@ -11,7 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.widget.Button;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,12 +21,18 @@ import java.util.List;
 /**
  * Теперь это только окно статуса: вся логика моста живёт в BridgeService
  * и продолжает работать при закрытом приложении и погашенном экране.
+ * Главный экран сам проверяет Bluetooth и Notify For Xiaomi и показывает
+ * результат в статусе — приложение при проблемах не закрывается.
  */
 public class MainActivity extends Activity implements BridgeService.UiListener {
 
     private static boolean btPrompted = false;
 
+    /** Пакеты, которыми работает мост к часам (основной — Notify For Xiaomi). */
+    private static final String[] NOTIFY_PKGS = {"com.mc.xiaomi1", "com.mc.xiaomi1.huawei"};
+
     private TextView statusView;
+    private View dotView;
     private TextView logView;
     private ScrollView logScroll;
     private EditText apiKeyView;
@@ -34,32 +40,72 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
-        statusView = findViewById(R.id.status);
-        logView = findViewById(R.id.log);
-        logScroll = findViewById(R.id.log_scroll);
-        apiKeyView = findViewById(R.id.api_key);
-        SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
-        apiKeyView.setText(prefs.getString("api_key", ""));
-        findViewById(R.id.save_key).setOnClickListener(v -> {
-            prefs.edit().putString("api_key", apiKeyView.getText().toString().trim()).apply();
-            appendLog("API-ключ сохранён");
-        });
-        startBridge();
-        askPermissionsOnce();
-        checkBluetooth();
+        // жёсткий предохранитель: даже если интерфейс развалится, экран
+        // не останется пустым — покажем причину текстом
+        try {
+            CrashGuard.install(this);
+            setContentView(R.layout.activity_main);
+            statusView = findViewById(R.id.status);
+            try {
+                dotView = findViewById(R.id.status_dot);
+            } catch (Throwable e) {
+                dotView = null; // не совпал тип — покажем статус без цветной точки
+            }
+            logView = findViewById(R.id.log);
+            logScroll = findViewById(R.id.log_scroll);
+            apiKeyView = findViewById(R.id.api_key);
+            SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
+            apiKeyView.setText(prefs.getString("api_key", ""));
+            findViewById(R.id.save_key).setOnClickListener(v -> {
+                prefs.edit().putString("api_key", apiKeyView.getText().toString().trim()).apply();
+                appendLog("API-ключ сохранён");
+            });
+            findViewById(R.id.btn_open_notify).setOnClickListener(v -> openNotifyManually());
+        } catch (Throwable e) {
+            showFallbackUi(e);
+        }
+        try {
+            startBridge();
+        } catch (Throwable ignored) {
+        }
+        try {
+            askPermissionsOnce();
+        } catch (Throwable ignored) {
+        }
         appendLog("Напоминание: NotifyForXiaomi (com.mc.xiaomi1) должен работать в фоне, "
                 + "иначе уведомления не пересылаются. Открой его и разреши автозапуск.");
+    }
+
+    /** Минимальный экран вместо упавшего интерфейса — никогда не бывает пустым. */
+    private void showFallbackUi(Throwable e) {
+        try {
+            TextView tv = new TextView(this);
+            tv.setTextSize(14);
+            tv.setPadding(48, 96, 48, 48);
+            tv.setText("Интерфейс не смог открыться, но сервис моста продолжает работать.\n\n"
+                    + "Причина: " + e);
+            setContentView(tv);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
     protected void onStart() {
         super.onStart();
         BridgeService.setUi(this);
-        statusView.setText(BridgeService.currentStatus());
-        logView.setText("");
+        // показываем причину прошлого падения, если она была
+        try {
+            String crash = getSharedPreferences("bridge", MODE_PRIVATE)
+                    .getString("last_crash", null);
+            if (crash != null) {
+                appendLog("Последнее падение:\n" + crash);
+                getSharedPreferences("bridge", MODE_PRIVATE).edit().remove("last_crash").apply();
+            }
+        } catch (Throwable ignored) {
+        }
+        if (logView != null) logView.setText("");
         for (String line : BridgeService.snapshotLog()) appendLog(line);
-        checkBluetooth();
+        refreshLocalStatus();
     }
 
     @Override
@@ -101,25 +147,90 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         }
     }
 
-    /** Bluetooth включить программно нельзя — показываем панель, чтобы включили вручную. */
-    private void checkBluetooth() {
-        if (btPrompted) return;
+    // ----- статус на главном экране: проверяем всё сами и показываем -----
+
+    /** Мгновенная проверка Bluetooth и Notify For Xiaomi — не ждём ответа сервиса. */
+    private void refreshLocalStatus() {
+        if (statusView == null) return; // запасной экран — статус показывать некуда
+        if (!isBluetoothEnabled()) {
+            applyStatus("Bluetooth не включен — включите Bluetooth");
+        } else if (!isNotifyInstalled()) {
+            applyStatus("Notify For Xiaomi не установлен");
+        } else {
+            applyStatus(translate(BridgeService.currentStatus()));
+        }
+    }
+
+    private boolean isBluetoothEnabled() {
         try {
             BluetoothManager bm = (BluetoothManager) getSystemService(BLUETOOTH_SERVICE);
-            BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
-            if (adapter == null || adapter.isEnabled()) return;
-            btPrompted = true;
-            appendLog("Bluetooth выключен — без него часы не подключатся");
-            try {
-                startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
-            } catch (Exception e) {
+            BluetoothAdapter a = bm == null ? null : bm.getAdapter();
+            return a != null && a.isEnabled();
+        } catch (Throwable e) {
+            return true; // не смогли проверить — не пугаем ложной тревогой
+        }
+    }
+
+    private boolean isNotifyInstalled() {
+        try {
+            PackageManager pm = getPackageManager();
+            for (String pkg : NOTIFY_PKGS) {
                 try {
-                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                    pm.getPackageInfo(pkg, 0);
+                    return true;
                 } catch (Exception ignored) {
                 }
             }
-        } catch (Exception e) {
-            appendLog("Не удалось проверить Bluetooth: " + e.getMessage());
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** Человекопонятный статус вместо технического ответа сервиса. */
+    private String translate(String s) {
+        if (s == null || s.isEmpty()) return "Ищу часы...";
+        if (s.startsWith("Сервис часов не отвечает")
+                || s.startsWith("Нет связи с сервисом")
+                || s.startsWith("Mi Fitness не найден")) {
+            return "Notify For Xiaomi не запущен — откройте его";
+        }
+        return s;
+    }
+
+    /** Текст статуса + цвет точки: зелёный — подключено, красный — проблема. */
+    private void applyStatus(String s) {
+        if (statusView == null || dotView == null) return; // запасной экран
+        statusView.setText(s);
+        if (s.startsWith("Часы подключены")) {
+            dotView.setBackgroundResource(R.drawable.bg_dot_ok);
+        } else if (s.startsWith("Bluetooth")
+                || s.startsWith("Notify")
+                || s.startsWith("Сервис")
+                || s.startsWith("Нет")
+                || s.startsWith("Mi Fitness")) {
+            dotView.setBackgroundResource(R.drawable.bg_dot_error);
+        } else {
+            dotView.setBackgroundResource(R.drawable.bg_dot);
+        }
+    }
+
+    /** Ручной запуск Notify For Xiaomi по кнопке на главном экране. */
+    private void openNotifyManually() {
+        try {
+            PackageManager pm = getPackageManager();
+            Intent i = null;
+            for (String pkg : NOTIFY_PKGS) {
+                i = pm.getLaunchIntentForPackage(pkg);
+                if (i != null) break;
+            }
+            if (i == null) {
+                appendLog("Notify For Xiaomi не установлен — установите его, чтобы подключить часы");
+                return;
+            }
+            appendLog("Открываю Notify For Xiaomi — подключите там часы");
+            startActivity(i);
+        } catch (Throwable e) {
+            appendLog("Не удалось открыть Notify For Xiaomi");
         }
     }
 
@@ -130,10 +241,21 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
 
     @Override
     public void onStatus(final String status) {
-        runOnUiThread(() -> statusView.setText(status));
+        runOnUiThread(() -> {
+            // если Bluetooth выключен или Notify не установлен — локальная
+            // проверка важнее ответа сервиса
+            if (!isBluetoothEnabled()) {
+                applyStatus("Bluetooth не включен — включите Bluetooth");
+            } else if (!isNotifyInstalled()) {
+                applyStatus("Notify For Xiaomi не установлен");
+            } else {
+                applyStatus(translate(status));
+            }
+        });
     }
 
     private void appendLog(String line) {
+        if (logView == null || logScroll == null) return; // запасной экран
         logView.append(line + "\n");
         logScroll.post(() -> logScroll.fullScroll(ScrollView.FOCUS_DOWN));
     }

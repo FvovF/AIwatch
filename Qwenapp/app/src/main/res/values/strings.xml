@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Qwen</string>
+    <string name="app_name">AIWatch</string>
     <string name="app_subtitle">Нейросеть для часов</string>
     <string name="key_label">Ключ API</string>
     <string name="key_hint">Введите API-ключ нейросети</string>

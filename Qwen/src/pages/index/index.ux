@@ -17,18 +17,21 @@
         <div class="key tool tool-gap" onclick="addSpace">
           <text class="tool-icon">{{ spaceIcon }}</text>
         </div>
-        <div class="key tool" onclick="backspace">
+        <div class="key tool" onclick="backspace" onlongpress="clearAll">
           <text class="tool-icon">&lt;_</text>
         </div>
       </list-item>
 
       <list-item class="item row" type="row" for="{{rows}}">
-        <div class="key letter" style="background-color: {{ $item.aVisible ? '#3a3a3c' : 'transparent' }}" onclick="addLetter($item.a)">
+        <div class="key letter" style="background-color: {{ $item.aVisible ? '#3a3835' : 'transparent' }}" onclick="addLetter($item.a)">
           <text class="letter-icon">{{ $item.a }}</text>
         </div>
-        <div class="key letter letter-last" style="background-color: {{ $item.bVisible ? '#3a3a3c' : 'transparent' }}" onclick="addLetter($item.b)">
+        <div class="key letter letter-last" style="background-color: {{ $item.bVisible ? '#3a3835' : 'transparent' }}" onclick="addLetter($item.b)">
           <text class="letter-icon">{{ $item.b }}</text>
         </div>
+      </list-item>
+      <list-item class="item footer-item" type="footer">
+        <text class="footer">tg @FvovFt</text>
       </list-item>
     </list>
   </div>
@@ -69,6 +72,11 @@ export default {
 
   backspace() {
     this.input = this.input.slice(0, -1)
+  },
+
+  // долгое нажатие на «стирать» — очистить всё сразу
+  clearAll() {
+    this.input = ""
   },
 
   onSend() {
@@ -121,7 +129,7 @@ export default {
   justify-content: center;
   align-items: center;
   border-radius: 27px;
-  background-color: #5048c6;
+  background-color: #d97757;
 }
 
 .send-icon {
@@ -140,7 +148,7 @@ export default {
   height: 76px;
   padding: 10px 12px;
   border-radius: 18px;
-  background-color: #3a3a3c;
+  background-color: #3a3835;
   margin-top: 18px;
   justify-content: flex-start;
   align-items: flex-start;
@@ -149,7 +157,7 @@ export default {
 .display {
   width: 100%;
   font-size: 16px;
-  color: #ffffff;
+  color: #f0eee6;
   text-align: left;
 }
 
@@ -163,7 +171,7 @@ export default {
   justify-content: center;
   align-items: center;
   border-radius: 18px;
-  background-color: #3a3a3c;
+  background-color: #3a3835;
 }
 
 .tool {
@@ -197,7 +205,19 @@ export default {
 .letter-icon {
   font-size: 28px;
   font-weight: bold;
-  color: #ffffff;
+  color: #f0eee6;
+  text-align: center;
+}
+
+.footer-item {
+  height: 44px;
+  justify-content: center;
+  align-items: center;
+}
+
+.footer {
+  font-size: 14px;
+  color: #8a857b;
   text-align: center;
 }
 </style>

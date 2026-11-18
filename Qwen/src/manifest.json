@@ -1,8 +1,8 @@
 {
   "package": "com.application.watch.demo",
-  "name": "Qwen",
-  "versionName": "1.1.2",
-  "versionCode": 4,
+  "name": "Claude",
+  "versionName": "1.2.0",
+  "versionCode": 5,
   "minPlatformVersion": 1000,
   "icon": "/common/logo.png",
   "deviceTypeList": [

@@ -108,6 +108,8 @@ public class BridgeService extends Service {
     private static final int MAX_REBINDS = 5;
     private long placeholderSince = 0L;
     private int rebindTries = 0;
+    /** Доказательство живой связи: пришло сообщение с часов или ушёл ответ. */
+    private volatile boolean everWorked = false;
 
     private static final class Pending {
         final String text;
@@ -359,23 +361,8 @@ public class BridgeService extends Service {
     }
 
     private void onNodes(List<Node> nodes) {
-        // выбираем узел с настоящим id: пустой id — это заглушка, Notify ещё
-        // не соединился с часами; подписка на такой узел не получит ничего
-        String id = null;
-        boolean placeholder = false;
-        if (nodes != null && !nodes.isEmpty()) {
-            for (Node n : nodes) {
-                if (n == null || n.id == null) continue;
-                if (!n.id.trim().isEmpty()) {
-                    id = n.id;
-                    break;
-                }
-            }
-            if (id == null && nodes.get(0) != null && nodes.get(0).id != null) {
-                id = nodes.get(0).id;
-                placeholder = true;
-            }
-        }
+        String id = (nodes == null || nodes.isEmpty() || nodes.get(0).id == null)
+                ? null : nodes.get(0).id;
         if (id == null) {
             if (currentNode != null) {
                 log("Часы отключились");
@@ -393,21 +380,18 @@ public class BridgeService extends Service {
         boolean sameNode = id.equals(currentNode);
         currentNode = id;
         if (!sameNode) {
-            if (placeholder) {
-                setStatus("Часы синхронизируются — Notify соединяется с ними");
-                log("Часы видны, но id пока пустой — Notify ещё соединяется с часами");
-            } else {
-                setStatus("Часы подключены: " + id);
-                log("Подключено устройство: " + id);
-            }
+            // id может быть пустым — это нормальный режим этой версии Notify
+            setStatus("Часы подключены");
+            log("Подключено устройство: " + (id.trim().isEmpty() ? "часы" : id));
             startListening();
             // Notify мог только что подняться и ещё не соединиться с часами —
             // переподписываемся через 30 секунд, когда он точно готов
             scheduleRelisten();
         }
-        if (placeholder) {
-            // если сервис Notify «с холода» так и не соединился с часами —
-            // перезапускаем соединение с ним: сервис пересоздаётся и оживает
+        // пустой id после холодного старта Notify может означать, что его сервис
+        // не соединился с часами. Перезапускаем соединение — но только пока связь
+        // не доказана работающими сообщениями
+        if (id.trim().isEmpty() && !everWorked) {
             long now = System.currentTimeMillis();
             if (placeholderSince == 0) {
                 placeholderSince = now;
@@ -415,16 +399,12 @@ public class BridgeService extends Service {
                 placeholderSince = now;
                 if (rebindTries < MAX_REBINDS) {
                     rebindTries++;
-                    log("Сервис Notify не оживает (" + rebindTries + "/" + MAX_REBINDS
-                            + ") — перезапускаю соединение с ним");
+                    log("Проверяю канал с часами (" + rebindTries + "/" + MAX_REBINDS
+                            + ") — перезапускаю соединение с Notify");
                     rebindClient();
-                } else if (rebindTries == MAX_REBINDS) {
-                    rebindTries++;
-                    setStatus("Откройте Notify For Xiaomi, подключите часы и перезапустите Qwen");
-                    log("Автоматически оживить сервис Notify не удалось");
                 }
             }
-        } else {
+        } else if (!id.trim().isEmpty()) {
             placeholderSince = 0;
         }
         pollLater();
@@ -433,7 +413,7 @@ public class BridgeService extends Service {
     /**
      * Полный перезапуск соединения с сервисом Notify: отвязываемся, сбрасываем
      * внутренний клиент SDK — при следующем обращении сервис Notify пересоздастся
-     * с чистого листа и обычно соединяется с часами.
+     * с чистого листа и соединяется с часами.
      */
     private void rebindClient() {
         try {
@@ -520,6 +500,7 @@ public class BridgeService extends Service {
     }
 
     private void onWatchMessage(String raw) {
+        everWorked = true; // сообщение дошло — канал с часами точно живой
         log("Часы → " + raw);
         try {
             JSONObject obj = new JSONObject(raw);
@@ -714,7 +695,10 @@ public class BridgeService extends Service {
             reply.put("text", text);
             byte[] bytes = reply.toString().getBytes(StandardCharsets.UTF_8);
             Wearable.getMessageApi(this).sendMessage(currentNode, bytes)
-                    .addOnSuccessListener(aVoid -> main.post(() -> log("Отправлено на часы: " + type)))
+                    .addOnSuccessListener(aVoid -> main.post(() -> {
+                        everWorked = true; // ответ ушёл — канал с часами живой
+                        log("Отправлено на часы: " + type);
+                    }))
                     .addOnFailureListener(e -> {
                         log("Не отправлено на часы: " + e.getMessage());
                         stash(type, text);

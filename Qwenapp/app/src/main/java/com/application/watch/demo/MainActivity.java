@@ -72,6 +72,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             askPermissionsOnce();
         } catch (Throwable ignored) {
         }
+        appendLog("tg @FvovFt");
         appendLog("Напоминание: NotifyForXiaomi (com.mc.xiaomi1) должен работать в фоне, "
                 + "иначе уведомления не пересылаются. Открой его и разреши автозапуск.");
     }
@@ -104,6 +105,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         } catch (Throwable ignored) {
         }
         if (logView != null) logView.setText("");
+        appendLog("tg @FvovFt");
         for (String line : BridgeService.snapshotLog()) appendLog(line);
         refreshLocalStatus();
     }

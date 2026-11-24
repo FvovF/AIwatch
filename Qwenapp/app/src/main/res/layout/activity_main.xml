@@ -113,6 +113,22 @@
         android:letterSpacing="0.01"
         android:textColor="@color/on_secondary_container" />
 
+    <Button
+        android:id="@+id/btn_exit"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_button_tonal"
+        android:foreground="@null"
+        android:stateListAnimator="@null"
+        android:elevation="0dp"
+        android:text="@string/exit_stop"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.01"
+        android:textColor="@color/on_secondary_container" />
+
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

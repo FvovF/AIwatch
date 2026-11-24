@@ -61,6 +61,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                 appendLog("API-ключ сохранён");
             });
             findViewById(R.id.btn_open_notify).setOnClickListener(v -> openNotifyManually());
+            findViewById(R.id.btn_exit).setOnClickListener(v -> stopAndExit());
         } catch (Throwable e) {
             showFallbackUi(e);
         }
@@ -118,12 +119,26 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
 
     private void startBridge() {
         try {
+            // открытие приложения отменяет «Остановить и выйти» — мост снова работает
+            getSharedPreferences("bridge", MODE_PRIVATE)
+                    .edit().putBoolean("stopped_by_user", false).apply();
             Intent i = new Intent(this, BridgeService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
             else startService(i);
         } catch (Exception e) {
             appendLog("Не удалось запустить сервис: " + e.getMessage());
         }
+    }
+
+    /** Кнопка «Остановить и выйти»: гасим мост, его автозапуск и само приложение. */
+    private void stopAndExit() {
+        try {
+            getSharedPreferences("bridge", MODE_PRIVATE)
+                    .edit().putBoolean("stopped_by_user", true).apply();
+            stopService(new Intent(this, BridgeService.class));
+        } catch (Throwable ignored) {
+        }
+        finishAndRemoveTask(); // убрать и из «недавних»
     }
 
     private void askPermissionsOnce() {

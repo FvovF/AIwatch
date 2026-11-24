@@ -30,7 +30,8 @@ export default {
   },
 
   onShow() {
-    this.timer = setInterval(() => this.checkAnswer(), 400)
+    this.checkAnswer()
+    if (!this.timer) this.timer = setInterval(() => this.checkAnswer(), 500)
   },
 
   onHide() {
@@ -52,8 +53,9 @@ export default {
     const msg = this.$app.$def.lastAnswer
     if (msg && msg.ts >= this.sentAt) {
       if (msg.type === "status") {
-        // промежуточный статус от телефона — показываем, но ждём дальше
-        if (!this.done) this.answer = msg.text
+        // промежуточный статус от телефона — показываем, но ждём дальше;
+        // пишем только при изменении, чтобы не перерисовывать на каждом тике
+        if (!this.done && this.answer !== msg.text) this.answer = msg.text
       } else {
         this.done = true
         this.answer = msg.text
@@ -98,8 +100,10 @@ export default {
 }
 
 .answer-scroll {
-  flex: 1;
+  /* scroll на часах требует фиксированную высоту: 520 минус заголовок и отступы */
+  height: 440px;
   width: 100%;
+  flex-direction: column;
 }
 
 .answer {

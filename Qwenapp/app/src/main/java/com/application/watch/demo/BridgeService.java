@@ -59,10 +59,12 @@ public class BridgeService extends Service {
     private static final String API_URL = "https://api.groq.com/openai/v1/chat/completions";
     private static final String MODEL = "qwen/qwen3.8-27b";
     private static final String SYSTEM_PROMPT =
-            "Отвечай на русском языке (или на языке вопроса). Ответ должен быть максимально кратким: "
-            + "одно или два предложения, не больше 200 символов. Пиши только обычным текстом: "
-            + "без markdown, без звёздочек, решёток, подчёркиваний, кавычек-тильда, стрелок, списков, "
-            + "эмодзи и переносов строк. Никаких вступлений, только суть.";
+            "Отвечай на русском языке (или на языке вопроса). На обычный вопрос отвечай кратко, "
+            + "в одно-два предложения, без вступлений — только суть. Если прислали математический "
+            + "пример, уравнение или задачу — оформи решение как в школе: по действиям, каждое "
+            + "действие с новой строки, с нумерацией 1), 2), 3) и промежуточными вычислениями, "
+            + "в конце строка «Ответ:» и результат. Пиши только обычным текстом: без markdown, "
+            + "без звёздочек, решёток, подчёркиваний, кавычек-тильда, стрелок, эмодзи.";
 
     private static final String CHANNEL_ID = "bridge";
     private static final int NOTIF_ID = 1;
@@ -175,11 +177,23 @@ public class BridgeService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // после «Остановить и выйти» не даём системе поднять сервис снова
+        if (getSharedPreferences("bridge", MODE_PRIVATE)
+                .getBoolean("stopped_by_user", false)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        // снять уведомление из шторки — сервис остановлен
+        try {
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE);
+            else stopForeground(true);
+        } catch (Exception ignored) {
+        }
         main.removeCallbacksAndMessages(null);
         if (netCallbackRegistered) {
             try {
@@ -563,7 +577,7 @@ public class BridgeService extends Service {
 
             JSONObject body = new JSONObject();
             body.put("model", MODEL);
-            body.put("max_tokens", 200);
+            body.put("max_tokens", 600);
             body.put("temperature", 0.3);
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT));
@@ -750,8 +764,12 @@ public class BridgeService extends Service {
 
     private static String clean(String s) {
         s = s.replaceAll("[*_`#>|~]", "");
-        s = s.replaceAll("\\s+", " ").trim();
-        if (s.length() > 400) s = s.substring(0, 400);
+        s = s.replace("\r", "");
+        // пробелы схлопываем, но переносы строк сохраняем — решение по действиям многострочное
+        s = s.replaceAll("[ \\t]+", " ");
+        s = s.replaceAll(" ?\n ?", "\n");
+        s = s.trim();
+        if (s.length() > 2000) s = s.substring(0, 2000);
         return s;
     }
 

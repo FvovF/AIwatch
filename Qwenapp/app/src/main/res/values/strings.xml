@@ -6,5 +6,6 @@
     <string name="key_hint">Введите API-ключ нейросети</string>
     <string name="save_key">Сохранить ключ</string>
     <string name="open_notify">Открыть Notify For Xiaomi</string>
+    <string name="exit_stop">Остановить и выйти</string>
     <string name="log_label">Журнал</string>
 </resources>

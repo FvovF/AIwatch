@@ -17,7 +17,7 @@
     }
   ],
   "config": {
-    "logLevel": "log",
+    "logLevel": "off",
     "designWidth": "device-width"
   },
   "router": {

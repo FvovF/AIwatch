@@ -10,6 +10,10 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        // если мост остановлен кнопкой «Остановить и выйти» — не поднимаем его
+        // после перезагрузки, пока приложение не откроют снова
+        if (context.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                .getBoolean("stopped_by_user", false)) return;
         try {
             Intent svc = new Intent(context, BridgeService.class);
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(svc);

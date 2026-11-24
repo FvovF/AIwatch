@@ -4,23 +4,9 @@ import interconnect from "@system.interconnect"
 export default {
   onCreate() {
     this.conn = interconnect.instance()
-    this.connState = "unknown"
     this.lastAnswer = null
 
-    this.conn.onopen = data => {
-      this.connState = "connected"
-      console.log("interconnect opened")
-    }
-    this.conn.onclose = data => {
-      this.connState = "closed"
-      console.log("interconnect closed")
-    }
-    this.conn.onerror = data => {
-      this.connState = "error"
-      console.log(`interconnect error, code = ${data.code}`)
-    }
     this.conn.onmessage = data => {
-      console.log("interconnect message: " + data.data)
       try {
         const msg = JSON.parse(data.data)
         if (msg.type === "answer" || msg.type === "error" || msg.type === "status") {
@@ -30,9 +16,6 @@ export default {
         this.lastAnswer = { type: "answer", text: String(data.data), ts: Date.now() }
       }
     }
-  },
-  onDestroy() {
-    console.log("app destroyed")
   }
 }
 </script>

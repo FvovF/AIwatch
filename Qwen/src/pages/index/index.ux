@@ -24,25 +24,25 @@
 
       <list-item class="row keypad" type="pad" for="{{padRows}}">
         <div class="key letter" onclick="onPad($idx, 0)">
-          <text class="letter-icon" style="font-size: {{ $item.fs }}px">{{ $item.c0 }}</text>
+          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c0 }}</text>
         </div>
         <div class="key letter" onclick="onPad($idx, 1)">
-          <text class="letter-icon" style="font-size: {{ $item.fs }}px">{{ $item.c1 }}</text>
+          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c1 }}</text>
         </div>
         <div class="key letter letter-last" onclick="onPad($idx, 2)">
-          <text class="letter-icon" style="font-size: {{ $item.fs }}px">{{ $item.c2 }}</text>
+          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c2 }}</text>
         </div>
       </list-item>
 
       <list-item class="row keypad" type="num" for="{{numRows}}">
         <div class="key letter" onclick="addLetter($item.c0)">
-          <text class="letter-icon">{{ $item.c0 }}</text>
+          <text class="letter-big">{{ $item.c0 }}</text>
         </div>
         <div class="key letter" onclick="addLetter($item.c1)">
-          <text class="letter-icon">{{ $item.c1 }}</text>
+          <text class="letter-big">{{ $item.c1 }}</text>
         </div>
         <div class="key letter letter-last" onclick="addLetter($item.c2)">
-          <text class="letter-icon">{{ $item.c2 }}</text>
+          <text class="letter-big">{{ $item.c2 }}</text>
         </div>
       </list-item>
 
@@ -80,10 +80,11 @@ export default {
   },
 
   computed: {
-    // высота окна ввода: растёт по мере набора (~18 символов в строке при 14px)
+    // высота окна ввода: растёт по мере набора (~16 символов в строке при 16px,
+    // строка ~21px)
     displayH() {
-      const lines = Math.max(1, Math.ceil(this.input.length / 18))
-      return Math.max(76, lines * 19 + 20)
+      const lines = Math.max(1, Math.ceil(this.input.length / 16))
+      return Math.max(76, lines * 21 + 20)
     }
   },
 
@@ -94,6 +95,7 @@ export default {
       ["0", ",", "%"], ["+", "-", "*"], ["/", "(", ")"],
       ["x", "y", "="], ["|", "^2", "√"]
     ].map(row => ({ c0: row[0], c1: row[1], c2: row[2] }))
+    this.padRows = [0, 1, 2, 3].map(() => ({ c0: "", c1: "", c2: "", big: false }))
     this.buildPad()
   },
 
@@ -114,18 +116,21 @@ export default {
   },
 
   // до выбора: 12 разных групп по сетке слева направо, сверху вниз;
-  // после выбора группы: в её строке отдельные буквы, остальные ячейки пустые
+  // после выбора группы: в её строке отдельные буквы, остальные ячейки пустые.
+  // мутируем существующие объекты строк — Vela тогда обновляет только тексты,
+  // а не перерисовывает всю клавиатуру заново
   buildPad() {
     const sel = this.selectedRow
-    this.padRows = [0, 1, 2, 3].map(r => {
+    for (let r = 0; r < 4; r++) {
+      const row = this.padRows[r]
       const chosen = sel && sel.row === r ? GROUPS[sel.row * 3 + sel.col] : null
-      const cells = []
+      row.big = !!chosen
       for (let c = 0; c < 3; c++) {
         const group = GROUPS[r * 3 + c]
-        cells.push(chosen ? chosen[c] : group.join(""))
+        const val = chosen ? chosen[c] : group.join("")
+        if (row["c" + c] !== val) row["c" + c] = val
       }
-      return { fs: chosen ? 30 : 22, c0: cells[0], c1: cells[1], c2: cells[2] }
-    })
+    }
   },
 
   onPad(row, col) {
@@ -242,7 +247,7 @@ export default {
 
 .display {
   width: 100%;
-  font-size: 14px;
+  font-size: 16px;
   color: #f0eee6;
   text-align: left;
 }
@@ -291,6 +296,13 @@ export default {
 }
 
 .letter-icon {
+  font-size: 22px;
+  font-weight: bold;
+  color: #f0eee6;
+  text-align: center;
+}
+
+.letter-big {
   font-size: 30px;
   font-weight: bold;
   color: #f0eee6;

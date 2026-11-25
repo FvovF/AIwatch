@@ -62,9 +62,11 @@ public class BridgeService extends Service {
     private static final String SYSTEM_PROMPT =
             "Отвечай на русском языке (или на языке вопроса). На обычный вопрос отвечай кратко, "
             + "в одно-два предложения, без вступлений — только суть. Если прислали математический "
-            + "пример, уравнение или задачу — оформи решение как в школе: по действиям, каждое "
-            + "действие с новой строки, с нумерацией 1), 2), 3) и промежуточными вычислениями, "
-            + "в конце строка «Ответ:» и результат. Пиши только обычным текстом: без markdown, "
+            + "пример, уравнение или задачу — сначала строка «Ответ:» и результат, а потом "
+            + "решение как в школе: по действиям, каждое действие с новой строки, с нумерацией "
+            + "1), 2), 3) и промежуточными вычислениями. Если задание творческое или объёмное "
+            + "(сочинение, изложение, рассказ, эссе и подобное) — пиши полноценно и не ограничивай "
+            + "себя по объёму, как требует задание. Пиши только обычным текстом: без markdown, "
             + "без звёздочек, решёток, подчёркиваний, кавычек-тильда, стрелок, эмодзи.";
 
     private static final String CHANNEL_ID = "bridge";
@@ -578,7 +580,7 @@ public class BridgeService extends Service {
 
             JSONObject body = new JSONObject();
             body.put("model", model());
-            body.put("max_tokens", 600);
+            body.put("max_tokens", 2000);
             body.put("temperature", 0.3);
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT));
@@ -601,7 +603,7 @@ public class BridgeService extends Service {
             if (code >= 400) {
                 log("Groq HTTP " + code + ": " + shorten(resp));
                 main.post(() -> {
-                    sendToWatch("error", "Ошибка сервиса ИИ");
+                    sendToWatch("error", httpHint(code));
                     inFlight.remove(p.text);
                 });
                 return;
@@ -628,6 +630,22 @@ public class BridgeService extends Service {
             });
         } finally {
             if (wl != null && wl.isHeld()) wl.release();
+        }
+    }
+
+    /** Подсказка на часы в зависимости от кода ответа сервиса ИИ. */
+    private static String httpHint(int code) {
+        switch (code) {
+            case 401:
+                return "Неверный API-ключ. Открой приложение на телефоне и проверь его в настройках";
+            case 429:
+                return "Сервис ИИ перегружен. Подожди немного и попробуй снова";
+            case 402:
+                return "Закончился лимит сервиса ИИ. Проверь аккаунт на телефоне";
+            default:
+                // 403 Forbidden у Groq — это гео-блокировка (не работает без VPN),
+                // и прочие ошибки сервера — все лечатся включением VPN
+                return "Ошибка сервиса ИИ. Включи VPN на телефоне и попробуй снова";
         }
     }
 
@@ -782,7 +800,7 @@ public class BridgeService extends Service {
         s = s.replaceAll("[ \\t]+", " ");
         s = s.replaceAll(" ?\n ?", "\n");
         s = s.trim();
-        if (s.length() > 2000) s = s.substring(0, 2000);
+        if (s.length() > 4000) s = s.substring(0, 4000);
         return s;
     }
 

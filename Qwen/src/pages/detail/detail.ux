@@ -87,7 +87,7 @@ export default {
 .page {
   flex-direction: column;
   background-color: #000000;
-  padding: 14px 14px 10px 14px;
+  padding: 14px 14px 40px 14px;
 }
 
 .title {
@@ -101,7 +101,7 @@ export default {
 
 .answer-scroll {
   /* scroll на часах требует фиксированную высоту: 520 минус заголовок и отступы */
-  height: 440px;
+  height: 420px;
   width: 100%;
   flex-direction: column;
 }

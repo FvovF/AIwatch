@@ -12,7 +12,6 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -35,7 +34,6 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     private View dotView;
     private TextView logView;
     private ScrollView logScroll;
-    private EditText apiKeyView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,12 +51,12 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             }
             logView = findViewById(R.id.log);
             logScroll = findViewById(R.id.log_scroll);
-            apiKeyView = findViewById(R.id.api_key);
-            SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
-            apiKeyView.setText(prefs.getString("api_key", ""));
-            findViewById(R.id.save_key).setOnClickListener(v -> {
-                prefs.edit().putString("api_key", apiKeyView.getText().toString().trim()).apply();
-                appendLog("API-ключ сохранён");
+            findViewById(R.id.btn_settings).setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(this, SettingsActivity.class));
+                } catch (Throwable e) {
+                    appendLog("Не удалось открыть настройки: " + e.getMessage());
+                }
             });
             findViewById(R.id.btn_open_notify).setOnClickListener(v -> openNotifyManually());
             findViewById(R.id.btn_exit).setOnClickListener(v -> stopAndExit());

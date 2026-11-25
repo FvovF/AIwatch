@@ -4,7 +4,14 @@
     <string name="app_subtitle">Нейросеть для часов</string>
     <string name="key_label">Ключ API</string>
     <string name="key_hint">Введите API-ключ нейросети</string>
-    <string name="save_key">Сохранить ключ</string>
+    <string name="settings">Настройки</string>
+    <string name="base_url_label">Base URL</string>
+    <string name="base_url_hint">Адрес API нейросети</string>
+    <string name="model_label">Модель</string>
+    <string name="model_hint">Имя модели нейросети</string>
+    <string name="save_settings">Сохранить</string>
+    <string name="back">Назад</string>
+    <string name="settings_saved">Настройки сохранены</string>
     <string name="open_notify">Открыть Notify For Xiaomi</string>
     <string name="exit_stop">Остановить и выйти</string>
     <string name="log_label">Журнал</string>

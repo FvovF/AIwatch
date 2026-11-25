@@ -54,10 +54,11 @@ import java.util.Set;
  */
 public class BridgeService extends Service {
 
-    // Ключ больше не зашит в APK — вводится на главном экране и хранится
-    // в SharedPreferences ("bridge" → "api_key").
-    private static final String API_URL = "https://api.groq.com/openai/v1/chat/completions";
-    private static final String MODEL = "qwen/qwen3.8-27b";
+    // Base URL, модель и ключ не зашиты в APK — настраиваются на странице
+    // настроек и хранятся в SharedPreferences ("bridge" → "base_url" /
+    // "model" / "api_key"). Здесь только заводские значения по умолчанию.
+    static final String DEFAULT_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+    static final String DEFAULT_MODEL = "qwen/qwen3.8-27b";
     private static final String SYSTEM_PROMPT =
             "Отвечай на русском языке (или на языке вопроса). На обычный вопрос отвечай кратко, "
             + "в одно-два предложения, без вступлений — только суть. Если прислали математический "
@@ -544,8 +545,8 @@ public class BridgeService extends Service {
 
     private void process(Pending p) {
         if (apiKey().isEmpty()) {
-            log("API-ключ не введён — открой приложение и введи ключ на главном экране");
-            sendToWatch("error", "Нет API-ключа. Открой приложение на телефоне и введи его");
+            log("API-ключ не введён — открой приложение и введи ключ в настройках");
+            sendToWatch("error", "Нет API-ключа. Открой приложение на телефоне и введи его в настройках");
             inFlight.remove(p.text);
             return;
         }
@@ -576,7 +577,7 @@ public class BridgeService extends Service {
             }
 
             JSONObject body = new JSONObject();
-            body.put("model", MODEL);
+            body.put("model", model());
             body.put("max_tokens", 600);
             body.put("temperature", 0.3);
             JSONArray messages = new JSONArray();
@@ -584,7 +585,7 @@ public class BridgeService extends Service {
             messages.put(new JSONObject().put("role", "user").put("content", p.text));
             body.put("messages", messages);
 
-            HttpURLConnection conn = (HttpURLConnection) new URL(API_URL).openConnection();
+            HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl()).openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(60000);
@@ -691,9 +692,21 @@ public class BridgeService extends Service {
         return info != null && info.isConnected();
     }
 
-    /** Ключ читаем при каждом запросе — сохранённый на экране действует сразу. */
+    /** Ключ читаем при каждом запросе — сохранённый в настройках действует сразу. */
     private String apiKey() {
         return getSharedPreferences("bridge", MODE_PRIVATE).getString("api_key", "");
+    }
+
+    /** Адрес API читаем при каждом запросе; пустое значение — заводской по умолчанию. */
+    private String apiUrl() {
+        String url = getSharedPreferences("bridge", MODE_PRIVATE).getString("base_url", "");
+        return url.isEmpty() ? DEFAULT_API_URL : url;
+    }
+
+    /** Модель читаем при каждом запросе; пустое значение — заводская по умолчанию. */
+    private String model() {
+        String model = getSharedPreferences("bridge", MODE_PRIVATE).getString("model", "");
+        return model.isEmpty() ? DEFAULT_MODEL : model;
     }
 
     // ----- отправка на часы -----

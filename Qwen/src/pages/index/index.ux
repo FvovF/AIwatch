@@ -18,7 +18,7 @@
           <text class="tool-icon">{{ spaceIcon }}</text>
         </div>
         <div class="key tool" onclick="backspace" onlongpress="clearAll">
-          <text class="tool-icon">&lt;_</text>
+          <text class="tool-icon">{{ backspaceIcon }}</text>
         </div>
       </list-item>
 
@@ -50,6 +50,9 @@
         <text class="footer">tg @FvovFt</text>
       </list-item>
     </list>
+
+    <!-- скрытый холст: им меряем ширину глифа ⌫, сам ничего не рисует -->
+    <canvas id="fontprobe" class="fontprobe"></canvas>
   </div>
 </template>
 
@@ -72,16 +75,34 @@ export default {
     padRows: [],
     numRows: [],
     selectedRow: null,
-    spaceIcon: "'   '"
+    spaceIcon: '"  "',
+    backspaceIcon: "←"
   },
 
   onInit() {
     // цифры, знаки математики и скобки — всё по 3 в ряд
     this.numRows = [
       ["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"],
-      ["0", ",", "%"], ["+", "-", "*"], ["/", "(", ")"]
+      ["0", ",", "%"], ["+", "-", "*"], ["/", "(", ")"],
+      ["x", "y", "="], ["|", "^2", "√"]
     ].map(row => ({ c0: row[0], c1: row[1], c2: row[2] }))
     this.buildPad()
+  },
+
+  onReady() {
+    // API проверки шрифта в Vela нет: сравниваем ширину ⌫ с шириной
+    // заведомо отсутствующего глифа — равны, значит шрифт ⌫ не рисует
+    try {
+      const ctx = this.$element("fontprobe").getContext("2d")
+      if (ctx && typeof ctx.measureText === "function") {
+        const width = s => (ctx.measureText(s).width || 0)
+        const missing = width("\ue000")
+        const del = width("⌫")
+        if (del > 0 && del !== missing) this.backspaceIcon = "⌫"
+      }
+    } catch (e) {
+      // измерить не удалось — остаётся ←
+    }
   },
 
   // до выбора: 12 разных групп по сетке слева направо, сверху вниз;
@@ -95,7 +116,7 @@ export default {
         const group = GROUPS[r * 3 + c]
         cells.push(chosen ? chosen[c] : group.join(""))
       }
-      return { fs: chosen ? 28 : 20, c0: cells[0], c1: cells[1], c2: cells[2] }
+      return { fs: chosen ? 30 : 22, c0: cells[0], c1: cells[1], c2: cells[2] }
     })
   },
 
@@ -163,8 +184,8 @@ export default {
 }
 
 .keypad {
-  padding-left: 6px;
-  padding-right: 6px;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 
 .send-item {
@@ -186,7 +207,7 @@ export default {
 
 .send-icon {
   font-size: 34px;
-  font-weight: bold;
+  font-weight: normal;
   color: #ffffff;
   text-align: center;
 }
@@ -215,6 +236,8 @@ export default {
 
 .tools-item {
   height: 94px;
+  padding-left: 4px;
+  padding-right: 4px;
   flex-direction: row;
   align-items: flex-start;
 }
@@ -228,26 +251,26 @@ export default {
 
 .tool {
   flex: 1;
-  height: 58px;
-  margin-top: 18px;
-  margin-bottom: 18px;
+  height: 66px;
+  margin-top: 14px;
+  margin-bottom: 14px;
 }
 
 .tool-gap {
-  margin-right: 18px;
+  margin-right: 12px;
 }
 
 .row {
-  height: 76px;
+  height: 80px;
   flex-direction: row;
   align-items: center;
 }
 
 .letter {
   flex: 1;
-  height: 62px;
-  margin-right: 8px;
-  margin-bottom: 14px;
+  height: 72px;
+  margin-right: 6px;
+  margin-bottom: 8px;
 }
 
 .letter-last {
@@ -255,10 +278,15 @@ export default {
 }
 
 .letter-icon {
-  font-size: 28px;
-  font-weight: bold;
+  font-size: 30px;
+  font-weight: normal;
   color: #f0eee6;
   text-align: center;
+}
+
+.fontprobe {
+  width: 2px;
+  height: 2px;
 }
 
 .footer-item {

@@ -17,6 +17,9 @@
         <div class="key tool tool-gap" onclick="addSpace">
           <text class="tool-icon">{{ spaceIcon }}</text>
         </div>
+        <div class="key tool tool-gap" onclick="toggleLayout">
+          <text class="tool-icon">{{ layoutLabel }}</text>
+        </div>
         <div class="key tool" onclick="backspace" onlongpress="clearAll">
           <text class="tool-icon">{{ backspaceIcon }}</text>
         </div>
@@ -59,13 +62,22 @@
 <script>
 import router from "@system.router"
 
-// клавиатура как на кнопочном телефоне: 4 строки × 3 столбца,
-// 11 групп по 3 буквы алфавита + знаки препинания
-const GROUPS = [
+// клавиатура как на кнопочном телефоне: 4 строки × 3 столбца.
+// русская: 11 групп по 3 буквы + знаки препинания;
+// английская: 26 букв — 8 групп по 3 (A…X) + группа YZ из двух букв,
+// знаки «.!?» на своём месте, последние 2 ячейки сетки пустые
+const GROUPS_RU = [
   ["А", "Б", "В"], ["Г", "Д", "Е"], ["Ё", "Ж", "З"],
   ["И", "Й", "К"], ["Л", "М", "Н"], ["О", "П", "Р"],
   ["С", "Т", "У"], ["Ф", "Х", "Ц"], ["Ч", "Ш", "Щ"],
   ["Ъ", "Ы", "Ь"], ["Э", "Ю", "Я"], [".", "!", "?"]
+]
+
+const GROUPS_EN = [
+  ["A", "B", "C"], ["D", "E", "F"], ["G", "H", "I"],
+  ["J", "K", "L"], ["M", "N", "O"], ["P", "Q", "R"],
+  ["S", "T", "U"], ["V", "W", "X"], ["Y", "Z"],
+  [".", "!", "?"], null, null
 ]
 const MAX_LEN = 300
 
@@ -81,7 +93,9 @@ export default {
     numRows: [],
     selectedRow: null,
     spaceIcon: '"  "',
-    backspaceIcon: "←"
+    backspaceIcon: "←",
+    layout: "ru", // раскладка по умолчанию всегда русская
+    layoutLabel: "ru"
   },
 
   computed: {
@@ -120,31 +134,53 @@ export default {
     }
   },
 
-  // до выбора: 12 разных групп по сетке слева направо, сверху вниз;
+  // текущая сетка групп по раскладке
+  grid() {
+    return this.layout === "ru" ? GROUPS_RU : GROUPS_EN
+  },
+
+  // до выбора: группы по сетке слева направо, сверху вниз;
   // после выбора группы: в её строке отдельные буквы, остальные ячейки пустые.
   // мутируем существующие объекты строк — Vela тогда обновляет только тексты,
   // а не перерисовывает всю клавиатуру заново
   buildPad() {
+    const grid = this.grid()
     const sel = this.selectedRow
     for (let r = 0; r < 4; r++) {
       const row = this.padRows[r]
-      const chosen = sel && sel.row === r ? GROUPS[sel.row * 3 + sel.col] : null
+      const chosen = sel && sel.row === r ? grid[sel.row * 3 + sel.col] : null
       row.big = !!chosen
       for (let c = 0; c < 3; c++) {
-        const group = GROUPS[r * 3 + c]
-        const val = chosen ? chosen[c] : group.join("")
+        const group = grid[r * 3 + c]
+        // пустая ячейка (null) — без текста и без нажатия
+        const val = !group ? "" : chosen ? chosen[c] || "" : group.join("")
         if (row["c" + c] !== val) row["c" + c] = val
       }
     }
   },
 
   onPad(row, col) {
+    const grid = this.grid()
+    const cell = grid[row * 3 + col]
+    if (!cell) return // пустая ячейка — некликабельная
     if (this.selectedRow && this.selectedRow.row === row) {
-      this.addLetter(GROUPS[row * 3 + this.selectedRow.col][col])
+      // буква идёт из ВЫБРАННОЙ группы по индексу нажатой колонки,
+      // а не из группы той колонки, по которой нажали
+      const chosen = grid[row * 3 + this.selectedRow.col]
+      const letter = chosen[col]
+      if (letter) this.addLetter(letter)
       this.selectedRow = null
     } else {
       this.selectedRow = { row, col }
     }
+    this.buildPad()
+  },
+
+  // переключение ru/en: открытая группа закрывается
+  toggleLayout() {
+    this.layout = this.layout === "ru" ? "en" : "ru"
+    this.layoutLabel = this.layout
+    this.selectedRow = null
     this.buildPad()
   },
 

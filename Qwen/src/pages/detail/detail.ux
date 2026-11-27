@@ -1,9 +1,16 @@
 <template>
   <div class="page">
-    <text class="title" onclick="goBack">Ответ:</text>
-    <scroll class="answer-scroll" scroll-y="true">
-      <text class="answer">{{ answer }}</text>
-    </scroll>
+    <list class="chat-list" id="chatlist">
+      <list-item class="title-row" type="title" onclick="goBack">
+        <text class="title">Чат</text>
+      </list-item>
+      <list-item class="msg-row" type="msg" for="{{items}}" style="height: {{ $item.h }}px">
+        <text class="{{ $item.role === 'user' ? 'msg-user' : 'msg-ai' }}">{{ $item.text }}</text>
+      </list-item>
+      <list-item class="pending-row" type="pending" if="{{ pending }}">
+        <text class="pending">{{ pending }}</text>
+      </list-item>
+    </list>
   </div>
 </template>
 
@@ -11,26 +18,32 @@
 import router from "@system.router"
 
 const RESEND_AT = [15000, 45000, 105000]
+const CTX_MSGS = 10
+const CTX_LEN = 2000
 
 export default {
   public: {
-    query: ""
+    chatId: ""
   },
 
   private: {
-    answer: "Жду ответ с телефона...",
+    items: [], // [{role: "user" | "assistant", text}]
+    pending: "", // временный статус: не пишется в чат
     timer: null,
-    sentAt: 0,
     tries: 0,
-    done: false
+    done: false,
+    openedAt: 0,
+    chat: null
   },
 
   onInit() {
-    this.sentAt = Date.now()
+    this.openedAt = Date.now()
   },
 
   onShow() {
-    this.checkAnswer()
+    this.reloadChat()
+    this.done = false
+    this.tries = 0
     if (!this.timer) this.timer = setInterval(() => this.checkAnswer(), 500)
   },
 
@@ -49,37 +62,99 @@ export default {
     }
   },
 
+  reloadChat() {
+    this.$app.$def.loadChats(chats => {
+      for (let i = 0; i < chats.length; i++) {
+        if (chats[i].id === this.chatId) {
+          this.chat = chats[i]
+          this.items = chats[i].messages.map(m => ({
+            role: m.role,
+            text: m.text,
+            h: msgHeight(m.text)
+          }))
+          this.scrollToEnd()
+          return
+        }
+      }
+    })
+  },
+
+  scrollToEnd() {
+    // скролл к последнему сообщению; если API нет — просто остаёмся сверху
+    try {
+      this.$element("chatlist").scrollTo({ index: this.items.length })
+    } catch (e) {}
+  },
+
   checkAnswer() {
     const msg = this.$app.$def.lastAnswer
-    if (msg && msg.ts >= this.sentAt) {
+    if (msg && msg.ts >= this.openedAt) {
       if (msg.type === "status") {
         // промежуточный статус от телефона — показываем, но ждём дальше;
         // пишем только при изменении, чтобы не перерисовывать на каждом тике
-        if (!this.done && this.answer !== msg.text) this.answer = msg.text
-      } else {
+        if (!this.done && this.pending !== msg.text) this.pending = msg.text
+      } else if (msg.type === "answer") {
         this.done = true
-        this.answer = msg.text
+        this.pending = ""
+        this.appendAssistant(msg.text)
+        this.stopTimer()
+        return
+      } else {
+        // ошибка сервиса: показываем, но в чат не пишем — пусть контекст остаётся чистым
+        this.done = true
+        this.pending = msg.text
         this.stopTimer()
         return
       }
     }
     // телефон мог быть выключен или потерять связь — повторяем запрос
-    if (!this.done && this.tries < RESEND_AT.length && Date.now() - this.sentAt >= RESEND_AT[this.tries]) {
+    if (!this.done && this.tries < RESEND_AT.length && Date.now() - this.openedAt >= RESEND_AT[this.tries]) {
       this.tries++
-      this.answer = "Нет связи, повторяю..."
+      this.pending = "Нет связи, повторяю..."
       const conn = this.$app.$def.conn
-      if (conn) {
+      if (conn && this.chat) {
+        const history = this.chat.messages
+          .slice(-CTX_MSGS)
+          .map(m => ({
+            role: m.role,
+            text: m.text.length > CTX_LEN ? m.text.slice(0, CTX_LEN) : m.text
+          }))
         conn.send({
-          data: { type: "query", text: this.query },
+          data: { type: "query", text: this.chat.messages[this.chat.messages.length - 1].text, history },
           fail: () => {}
         })
       }
     }
   },
 
+  appendAssistant(text) {
+    if (!this.chat) return
+    this.chat.messages.push({ role: "assistant", text })
+    const app = this.$app.$def
+    app.loadChats(chats => {
+      for (let i = 0; i < chats.length; i++) {
+        if (chats[i].id === this.chatId) chats[i] = this.chat
+      }
+      app.saveChats(chats)
+      this.items = this.chat.messages.map(m => ({
+        role: m.role,
+        text: m.text,
+        h: msgHeight(m.text)
+      }))
+      this.scrollToEnd()
+    })
+  },
+
   goBack() {
     router.back()
   }
+}
+
+// высота сообщения в list-item: Vela схлопывает элементы без явной высоты.
+// ~11 символов в строке при 19px на ширине часового экрана, строка 25px
+function msgHeight(text) {
+  const lines = Math.max(1, Math.ceil(text.length / 11))
+  return lines * 25 + 8
 }
 </script>
 
@@ -87,7 +162,14 @@ export default {
 .page {
   flex-direction: column;
   background-color: #000000;
-  padding: 14px 14px 40px 14px;
+  /* без вертикальных отступов: как на клавиатуре, контент доходит до скруглений
+    экрана и текст виден в зоне скругления снизу */
+  padding: 0 14px;
+}
+
+.title-row {
+  height: 50px;
+  justify-content: center;
 }
 
 .title {
@@ -96,21 +178,44 @@ export default {
   font-weight: bold;
   color: #d97757;
   text-align: center;
-  margin-bottom: 12px;
 }
 
-.answer-scroll {
-  /* scroll на часах требует фиксированную высоту: 520 минус заголовок и отступы */
-  height: 420px;
+.chat-list {
+  /* заголовок «Чат» внутри списка — листается вместе с сообщениями;
+    высота — весь экран, чтобы текст заходил в зону скругления снизу */
+  height: 520px;
   width: 100%;
   flex-direction: column;
 }
 
-.answer {
+.msg-row {
+  margin-bottom: 4px;
+}
+
+.msg-user {
   width: 100%;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: bold;
+  color: #d97757;
+  text-align: left;
+}
+
+.msg-ai {
+  width: 100%;
+  font-size: 19px;
   color: #f0eee6;
   text-align: left;
+}
+
+.pending-row {
+  height: 40px;
+  justify-content: center;
+}
+
+.pending {
+  width: 100%;
+  font-size: 15px;
+  color: #8a857b;
+  text-align: center;
 }
 </style>

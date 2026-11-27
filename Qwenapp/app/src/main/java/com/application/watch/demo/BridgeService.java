@@ -118,10 +118,12 @@ public class BridgeService extends Service {
 
     private static final class Pending {
         final String text;
+        final JSONArray history; // предыдущие сообщения чата: [{role, text}, ...]
         int retries = 0;
 
-        Pending(String text) {
+        Pending(String text, JSONArray history) {
             this.text = text;
+            this.history = history != null ? history : new JSONArray();
         }
     }
 
@@ -529,7 +531,7 @@ public class BridgeService extends Service {
             if (!"query".equals(obj.optString("type"))) return;
             String text = obj.optString("text", "");
             if (text.isEmpty()) return;
-            handleQuery(text);
+            handleQuery(text, obj.optJSONArray("history"));
         } catch (Exception e) {
             log("Бад формат: " + raw);
         }
@@ -537,12 +539,12 @@ public class BridgeService extends Service {
 
     // ----- обработка запроса (всё в main-потоке) -----
 
-    private void handleQuery(String text) {
+    private void handleQuery(String text, JSONArray history) {
         for (Pending p : queue) {
             if (p.text.equals(text)) return; // уже ждёт интернета
         }
         if (!inFlight.add(text)) return; // уже в работе (часы могли продублировать)
-        process(new Pending(text));
+        process(new Pending(text, history));
     }
 
     private void process(Pending p) {
@@ -584,6 +586,21 @@ public class BridgeService extends Service {
             body.put("temperature", 0.3);
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT));
+            // контекст чата: прошлые сообщения пользователя и нейросети.
+            // каждое подрезаем, максимум 20 штук, чтобы запрос не разбухал
+            final int MAX_CTX = 20;
+            final int MAX_CTX_LEN = 2000;
+            int from = Math.max(0, p.history.length() - MAX_CTX);
+            for (int i = from; i < p.history.length(); i++) {
+                JSONObject m = p.history.optJSONObject(i);
+                if (m == null) continue;
+                String role = m.optString("role", "user");
+                if (!role.equals("user") && !role.equals("assistant")) continue;
+                String content = m.optString("text", "");
+                if (content.isEmpty()) continue;
+                if (content.length() > MAX_CTX_LEN) content = content.substring(0, MAX_CTX_LEN);
+                messages.put(new JSONObject().put("role", role).put("content", content));
+            }
             messages.put(new JSONObject().put("role", "user").put("content", p.text));
             body.put("messages", messages);
 

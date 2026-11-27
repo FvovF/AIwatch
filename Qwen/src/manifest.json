@@ -14,6 +14,9 @@
     },
     {
       "name": "system.interconnect"
+    },
+    {
+      "name": "system.storage"
     }
   ],
   "config": {
@@ -21,8 +24,11 @@
     "designWidth": "device-width"
   },
   "router": {
-    "entry": "pages/index",
+    "entry": "pages/chats",
     "pages": {
+      "pages/chats": {
+        "component": "chats"
+      },
       "pages/index": {
         "component": "index"
       },

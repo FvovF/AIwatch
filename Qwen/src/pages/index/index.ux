@@ -70,6 +70,11 @@ const GROUPS = [
 const MAX_LEN = 300
 
 export default {
+  // chatId приходит из списка чатов; пустой — новый чат, создаётся при отправке
+  public: {
+    chatId: ""
+  },
+
   private: {
     input: "",
     padRows: [],
@@ -163,18 +168,41 @@ export default {
   },
 
   onSend() {
-    if (!this.input) return
+    if (!this.input) {
+      // пустая отправка — просто открыть текущий чат, если он уже есть
+      if (this.chatId) router.push({ uri: "/pages/detail", params: { chatId: this.chatId } })
+      return
+    }
     const query = this.input
     const app = this.$app.$def
     app.lastAnswer = null
-    const conn = app.conn
-    conn.send({
-      data: { type: "query", text: query },
-      fail: () => {}
-    })
-    router.push({
-      uri: "/pages/detail",
-      params: { query }
+
+    app.loadChats(chats => {
+      let chat = null
+      for (let i = 0; i < chats.length; i++) {
+        if (chats[i].id === this.chatId) chat = chats.splice(i, 1)[0]
+      }
+      if (!chat) {
+        // максимум 10 чатов — самый старый уходит
+        if (chats.length >= 10) chats.shift()
+        chat = { id: String(Date.now()), title: "", messages: [] }
+      }
+      this.chatId = chat.id
+      if (!chat.title) chat.title = query.length > 24 ? query.slice(0, 24) + "..." : query
+      chat.messages.push({ role: "user", text: query })
+      chats.push(chat) // в конец — свежий чат сверху списка
+      app.saveChats(chats)
+
+      // контекст: последние 10 сообщений, каждое подрезаем — это пойдёт в API
+      const history = chat.messages.slice(-10).map(m => ({
+        role: m.role,
+        text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text
+      }))
+      app.conn.send({
+        data: { type: "query", text: query, history },
+        fail: () => {}
+      })
+      router.push({ uri: "/pages/detail", params: { chatId: this.chatId } })
     })
   }
 }

@@ -1,0 +1,251 @@
+<template>
+  <div class="page">
+    <list class="scroller" if="{{ !confirmDel }}">
+      <list-item class="title-row" type="title">
+        <text class="title">Чаты</text>
+      </list-item>
+      <list-item class="chat-row" type="chat" for="{{chats}}" onclick="openChat($idx)" onlongpress="askDelete($idx)">
+        <text class="chat-title">{{ $item.title }}</text>
+        <text class="chat-preview">{{ $item.preview }}</text>
+      </list-item>
+    </list>
+
+    <!-- плавающая кнопка поверх списка -->
+    <div class="new-btn" if="{{ !confirmDel }}" onclick="newChat">
+      <text class="new-btn-label">Новый чат</text>
+    </div>
+
+    <!-- подтверждение удаления: текст сверху, «Удалить» ниже, «Отмена» внизу -->
+    <div class="confirm" if="{{ confirmDel }}">
+      <text class="confirm-title">Удалить чат</text>
+      <text class="confirm-name">{{ delName }}</text>
+      <div class="cbtn" onclick="confirmYes">
+        <text class="cbtn-t">Удалить</text>
+      </div>
+      <div class="cbtn cancel" onclick="confirmNo">
+        <text class="cbtn-t">Отмена</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router"
+
+const MAX_CHATS = 10
+
+export default {
+  private: {
+    chats: [], // показ в порядке свежести: самый свежий сверху
+    confirmDel: false,
+    delName: "",
+    delId: "", // id удаляемого чата
+    delThenNew: false // true — после удаления открыть новый чат
+  },
+
+  onShow() {
+    // перечитываем при каждом показе: вернулись из чата — список обновился
+    this.refresh()
+  },
+
+  // перезагрузка списка из хранилища; вызывается и из onShow, и после удаления
+  refresh() {
+    this.$app.$def.loadChats(chats => {
+      // в хранилище старые в начале, новые в конце — показываем наоборот
+      const ordered = chats.slice().reverse()
+      this.chats = ordered.map(c => {
+        const last = c.messages.length
+          ? c.messages[c.messages.length - 1].text
+          : ""
+        return {
+          id: c.id,
+          title: c.title || "Чат",
+          preview: last.length > 36 ? last.slice(0, 36) + "..." : last
+        }
+      })
+    })
+  },
+
+  openChat(idx) {
+    router.push({ uri: "/pages/index", params: { chatId: this.chats[idx].id } })
+  },
+
+  newChat() {
+    this.$app.$def.loadChats(chats => {
+      if (chats.length >= MAX_CHATS) {
+        // в хранилище первый — самый старый, он и удалится
+        this.delId = chats[0].id
+        this.delName = chats[0].title || "Чат"
+        this.delThenNew = true
+        this.confirmDel = true
+        return
+      }
+      router.push({ uri: "/pages/index", params: { chatId: "" } })
+    })
+  },
+
+  // долгое нажатие на чат — удалить именно его, без перехода в новый чат
+  askDelete(idx) {
+    this.delId = this.chats[idx].id
+    this.delName = this.chats[idx].title || "Чат"
+    this.delThenNew = false
+    this.confirmDel = true
+  },
+
+  confirmYes() {
+    this.confirmDel = false
+    this.$app.$def.loadChats(chats => {
+      for (let i = 0; i < chats.length; i++) {
+        if (chats[i].id === this.delId) chats.splice(i, 1)
+      }
+      this.$app.$def.saveChats(chats)
+      if (this.delThenNew) {
+        router.push({ uri: "/pages/index", params: { chatId: "" } })
+      } else {
+        this.refresh() // обновить список сразу после удаления
+      }
+    })
+  },
+
+  confirmNo() {
+    this.confirmDel = false
+  }
+}
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  background-color: #000000;
+  /* без вертикальных отступов: контент доходит до скруглений экрана, как на клавиатуре */
+  padding: 0 14px;
+}
+
+.title-row {
+  height: 50px;
+  justify-content: center;
+}
+
+.title {
+  width: 100%;
+  font-size: 24px;
+  font-weight: bold;
+  color: #d97757;
+  text-align: center;
+}
+
+.scroller {
+  /* весь экран: кнопка «Новый чат» плавающая и список идёт под ней */
+  height: 520px;
+  width: 100%;
+}
+
+.chat-row {
+  height: 72px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background-color: #3a3835;
+  justify-content: center;
+}
+
+.chat-title {
+  width: 100%;
+  font-size: 17px;
+  font-weight: bold;
+  color: #f0eee6;
+  text-align: left;
+  lines: 1;
+}
+
+.chat-preview {
+  width: 100%;
+  font-size: 17px;
+  color: #8a857b;
+  text-align: left;
+  margin-top: 4px;
+  lines: 1;
+}
+
+.new-btn {
+  /* плавающая: висит поверх списка, с заливкой */
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 34px;
+  height: 48px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 24px;
+  background-color: #d97757;
+}
+
+.new-btn-label {
+  font-size: 17px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+.confirm {
+  /* обычный поток вместо оверлея: на абсолютном позиционировании
+    Vela жмёт текст в узкую колонку и рвёт по слогам */
+  flex: 1;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  padding: 70px 16px 80px 16px;
+}
+
+.confirm-title {
+  width: 100%;
+  font-size: 24px;
+  font-weight: bold;
+  color: #d97757;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.confirm-name {
+  width: 100%;
+  font-size: 20px;
+  color: #f0eee6;
+  text-align: center;
+  lines: 2;
+  margin-bottom: 44px;
+}
+
+.cbtn {
+  width: 100%;
+  height: 66px;
+  margin-bottom: 0;
+  justify-content: center;
+  align-items: center;
+  border-radius: 20px;
+  background-color: #d97757;
+}
+
+.cbtn.cancel {
+  margin-top: 22px;
+}
+
+.cbtn.cancel {
+  margin-bottom: 0;
+  background-color: #3a3835;
+}
+
+.cbtn-t {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+.cbtn-t {
+  font-size: 19px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+</style>

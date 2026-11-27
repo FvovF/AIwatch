@@ -1,5 +1,6 @@
 <script>
 import interconnect from "@system.interconnect"
+import storage from "@system.storage"
 
 export default {
   onCreate() {
@@ -15,6 +16,46 @@ export default {
       } catch (e) {
         this.lastAnswer = { type: "answer", text: String(data.data), ts: Date.now() }
       }
+    }
+
+    // кеш чатов: память гарантированно работает, storage — если поддерживается
+    this._chats = null
+  },
+
+  // чаты читаю всегда через колбэк: сначала из кеша, при первом вызове — из storage
+  loadChats(cb) {
+    if (this._chats) {
+      cb(this._chats)
+      return
+    }
+    const fallback = () => {
+      if (!this._chats) this._chats = []
+      cb(this._chats)
+    }
+    try {
+      storage.get({
+        key: "chats",
+        success: data => {
+          try {
+            this._chats = JSON.parse(data) || []
+          } catch (e) {
+            this._chats = []
+          }
+          cb(this._chats)
+        },
+        fail: fallback
+      })
+    } catch (e) {
+      fallback()
+    }
+  },
+
+  saveChats(chats) {
+    this._chats = chats
+    try {
+      storage.set({ key: "chats", value: JSON.stringify(chats), fail: () => {} })
+    } catch (e) {
+      // storage недоступен — чаты живут в памяти до перезапуска приложения
     }
   }
 }

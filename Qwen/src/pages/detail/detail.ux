@@ -45,10 +45,15 @@ export default {
     this.done = false
     this.tries = 0
     if (!this.timer) this.timer = setInterval(() => this.checkAnswer(), 500)
+    // телефон прислал обновление этого чата (ответ на вопрос с телефона) — перерисовать
+    this.$app.$def.chatsUpdated = id => {
+      if (!id || !this.chatId || id === this.chatId) this.reloadChat()
+    }
   },
 
   onHide() {
     this.stopTimer()
+    this.$app.$def.chatsUpdated = null
   },
 
   onDestroy() {
@@ -94,6 +99,8 @@ export default {
         // пишем только при изменении, чтобы не перерисовывать на каждом тике
         if (!this.done && this.pending !== msg.text) this.pending = msg.text
       } else if (msg.type === "answer") {
+        // ответ для другого чата (писали с телефона) — сюда не пишем
+        if (msg.chatId && this.chatId && msg.chatId !== this.chatId) return
         this.done = true
         this.pending = ""
         this.appendAssistant(msg.text)
@@ -111,38 +118,34 @@ export default {
     if (!this.done && this.tries < RESEND_AT.length && Date.now() - this.openedAt >= RESEND_AT[this.tries]) {
       this.tries++
       this.pending = "Нет связи, повторяю..."
-      const conn = this.$app.$def.conn
-      if (conn && this.chat) {
+      const app = this.$app.$def
+      if (this.chat) {
         const history = this.chat.messages
           .slice(-CTX_MSGS)
           .map(m => ({
             role: m.role,
             text: m.text.length > CTX_LEN ? m.text.slice(0, CTX_LEN) : m.text
           }))
-        conn.send({
-          data: { type: "query", text: this.chat.messages[this.chat.messages.length - 1].text, history },
-          fail: () => {}
+        app.sendQuery({
+          type: "query",
+          text: this.chat.messages[this.chat.messages.length - 1].text,
+          history,
+          chatId: this.chatId
         })
       }
     }
   },
 
   appendAssistant(text) {
-    if (!this.chat) return
-    this.chat.messages.push({ role: "assistant", text })
-    const app = this.$app.$def
-    app.loadChats(chats => {
-      for (let i = 0; i < chats.length; i++) {
-        if (chats[i].id === this.chatId) chats[i] = this.chat
-      }
-      app.saveChats(chats)
-      this.items = this.chat.messages.map(m => ({
-        role: m.role,
-        text: m.text,
-        h: msgHeight(m.text)
-      }))
-      this.scrollToEnd()
-    })
+    // в хранилище ответ дописывает app.ux (для запросов с часов) — здесь
+    // только показываем; ответы на вопросы с телефона хранилище не трогают
+    const last = this.items[this.items.length - 1]
+    if (last && last.role === "assistant" && last.text === text) {
+      this.pending = ""
+      return
+    }
+    this.items.push({ role: "assistant", text, h: msgHeight(text) })
+    this.scrollToEnd()
   },
 
   goBack() {

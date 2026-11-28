@@ -234,10 +234,20 @@ export default {
         role: m.role,
         text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text
       }))
+      // телефон ведёт своё хранилище чатов — шлём ему состояние этого чата
+      const slim = {
+        id: chat.id,
+        title: chat.title,
+        messages: chat.messages.slice(-10).map(m => ({
+          role: m.role,
+          text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text
+        }))
+      }
       app.conn.send({
-        data: { type: "query", text: query, history },
+        data: { type: "chat-update", chat: slim },
         fail: () => {}
       })
+      app.sendQuery({ type: "query", text: query, history, chatId: this.chatId })
       router.push({ uri: "/pages/detail", params: { chatId: this.chatId } })
     })
   }

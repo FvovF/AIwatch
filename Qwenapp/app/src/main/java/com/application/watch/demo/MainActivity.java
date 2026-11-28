@@ -51,6 +51,13 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             }
             logView = findViewById(R.id.log);
             logScroll = findViewById(R.id.log_scroll);
+            findViewById(R.id.btn_open_chat).setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(this, ChatActivity.class));
+                } catch (Throwable e) {
+                    appendLog("Не удалось открыть чат: " + e.getMessage());
+                }
+            });
             findViewById(R.id.btn_settings).setOnClickListener(v -> {
                 try {
                     startActivity(new Intent(this, SettingsActivity.class));

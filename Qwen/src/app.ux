@@ -6,12 +6,36 @@ export default {
   onCreate() {
     this.conn = interconnect.instance()
     this.lastAnswer = null
+    // чаты, в которые часы сами отправляли запрос: только их ответы
+    // дописываются в хранилище сразу (чаты с телефона — по кнопке обновления)
+    this._sent = {}
 
     this.conn.onmessage = data => {
       try {
         const msg = JSON.parse(data.data)
         if (msg.type === "answer" || msg.type === "error" || msg.type === "status") {
-          this.lastAnswer = { type: msg.type, text: msg.text, ts: Date.now() }
+          this.lastAnswer = {
+            type: msg.type,
+            text: msg.text,
+            chatId: msg.chatId || "",
+            ts: Date.now()
+          }
+          // ответ на запрос с часов — телефон больше не присылает весь чат,
+          // дописываем ответ в чат сами
+          if (msg.type === "answer" && msg.chatId && this._sent[msg.chatId]) {
+            delete this._sent[msg.chatId]
+            this.appendAnswer(msg.chatId, msg.text)
+          }
+        } else if (msg.type === "chat-update" && msg.chat) {
+          // телефон прислал состояние чата (вопрос/ответ с телефона) — мержим
+          this.mergeChat(msg.chat)
+        } else if (msg.type === "sync-request") {
+          // телефон просит выгрузить чаты — шлём их по одному, подрезав
+          this.loadChats(chats => {
+            for (let i = 0; i < chats.length; i++) {
+              this.conn.send({ data: JSON.stringify({ type: "chat-update", chat: trimChat(chats[i]) }), fail: () => {} })
+            }
+          })
         }
       } catch (e) {
         this.lastAnswer = { type: "answer", text: String(data.data), ts: Date.now() }
@@ -20,6 +44,29 @@ export default {
 
     // кеш чатов: память гарантированно работает, storage — если поддерживается
     this._chats = null
+    // колбэк открытых страниц: вызывается, когда чаты обновились с телефона
+    this.chatsUpdated = null
+    // надгробия удалённых чатов: синхронизация их не воскрешает
+    this._deleted = []
+  },
+
+  // удалить чат локально, сообщить телефону и запомнить, чтобы
+  // sync-request не вернул его обратно
+  deleteChat(id) {
+    if (!id) return
+    this._deleted.push(id)
+    if (this._deleted.length > 50) this._deleted.shift()
+    this.loadChats(chats => {
+      for (let i = 0; i < chats.length; i++) {
+        if (chats[i].id === id) {
+          chats.splice(i, 1)
+          break
+        }
+      }
+      this.saveChats(chats)
+      this.conn.send({ data: { type: "chat-delete", id }, fail: () => {} })
+      if (this.chatsUpdated) this.chatsUpdated(id)
+    })
   },
 
   // чаты читаю всегда через колбэк: сначала из кеша, при первом вызове — из storage
@@ -57,6 +104,77 @@ export default {
     } catch (e) {
       // storage недоступен — чаты живут в памяти до перезапуска приложения
     }
+  },
+
+  // запрос к ИИ с часов: помечаем чат, чтобы ответ дописался в хранилище
+  sendQuery(msg) {
+    if (msg && msg.chatId) this._sent[msg.chatId] = true
+    this.conn.send({ data: msg, fail: () => {} })
+  },
+
+  // дописать ответ ИИ в существующий чат. Новый чат не создаём: чаты,
+  // которых на часах нет, появляются только по кнопке обновления
+  appendAnswer(chatId, text) {
+    if (!text) return
+    this.loadChats(chats => {
+      for (let i = 0; i < chats.length; i++) {
+        if (chats[i].id !== chatId) continue
+        const msgs = chats[i].messages
+        const last = msgs[msgs.length - 1]
+        // уже дописан (например, открытый чат успел сам) — не дублируем
+        if (last && last.role === "assistant" && last.text === text) return
+        msgs.push({ role: "assistant", text })
+        this.saveChats(chats)
+        if (this.chatsUpdated) this.chatsUpdated(chatId)
+        return
+      }
+    })
+  },
+
+  // вмержить чат с телефона: свои сообщения сохраняются, чужие добавляются,
+  // дубли (одинаковые role+text) не плодятся — так история не теряется ни там, ни там
+  mergeChat(chat) {
+    if (!chat || !chat.id) return
+    // чат удалён на этом устройстве — не воскрешаем его из синхронизации
+    if (this._deleted.indexOf(chat.id) !== -1) return
+    this.loadChats(chats => {
+      let target = null
+      for (let i = 0; i < chats.length; i++) {
+        if (chats[i].id === chat.id) {
+          target = chats[i]
+          break
+        }
+      }
+      if (!target) {
+        if (chats.length >= 10) chats.shift()
+        target = { id: chat.id, title: chat.title || "", messages: [] }
+        chats.push(target)
+      }
+      if (!target.title && chat.title) target.title = chat.title
+      const known = target.messages.map(m => m.role + "|" + m.text)
+      const inc = chat.messages || []
+      for (let i = 0; i < inc.length; i++) {
+        const m = inc[i]
+        if (!m || !m.text) continue
+        if (known.indexOf(m.role + "|" + m.text) === -1) {
+          target.messages.push({ role: m.role, text: m.text })
+          known.push(m.role + "|" + m.text)
+        }
+      }
+      this.saveChats(chats)
+      // перерисовать открытые страницы (список чатов / открытый чат)
+      if (this.chatsUpdated) this.chatsUpdated(chat.id)
+    })
   }
+}
+
+function trimChat(c) {
+  const msgs = []
+  const from = Math.max(0, c.messages.length - 10)
+  for (let i = from; i < c.messages.length; i++) {
+    const m = c.messages[i]
+    msgs.push({ role: m.role, text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text })
+  }
+  return { id: c.id, title: c.title, messages: msgs }
 }
 </script>

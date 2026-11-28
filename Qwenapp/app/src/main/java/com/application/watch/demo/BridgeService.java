@@ -91,9 +91,17 @@ public class BridgeService extends Service {
         void onStatus(String status);
     }
 
+    /** Слушатель для ChatActivity: хранилище чатов изменилось (ответ ИИ, синхронизация). */
+    public interface ChatsListener {
+        void onChatsChanged();
+    }
+
     private static final ArrayDeque<String> logBuffer = new ArrayDeque<>();
     private static volatile UiListener ui;
+    private static volatile ChatsListener chatsListener;
     private static volatile String lastStatus = "";
+    /** Экземпляр сервиса — нужен ChatActivity, чтобы отправить сообщение в ИИ. */
+    private static volatile BridgeService sInstance;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat time = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
@@ -119,11 +127,13 @@ public class BridgeService extends Service {
     private static final class Pending {
         final String text;
         final JSONArray history; // предыдущие сообщения чата: [{role, text}, ...]
+        final String chatId; // чат, в который попадёт вопрос и ответ ("" — старые часы)
         int retries = 0;
 
-        Pending(String text, JSONArray history) {
+        Pending(String text, JSONArray history, String chatId) {
             this.text = text;
             this.history = history != null ? history : new JSONArray();
+            this.chatId = chatId == null ? "" : chatId;
         }
     }
 
@@ -149,6 +159,7 @@ public class BridgeService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sInstance = this;
         CrashGuard.install(this);
         createChannel();
         createAlertChannel();
@@ -214,7 +225,76 @@ public class BridgeService extends Service {
             } catch (Exception ignored) {
             }
         }
+        if (sInstance == this) sInstance = null;
         super.onDestroy();
+    }
+
+    /** Слушатель изменений чатов для интерфейса (ChatActivity). */
+    public static void setChatsListener(ChatsListener l) {
+        chatsListener = l;
+    }
+
+    private void notifyChatsChanged() {
+        ChatsListener l = chatsListener;
+        if (l != null) main.post(l::onChatsChanged);
+    }
+
+    /**
+     * Сообщение с экрана чата на телефоне: сохранить в хранилище (уже сделано
+     * отправителем), отправить в ИИ с контекстом и уведомить часы.
+     */
+    public static void sendChatQuery(Context ctx, String text, String chatId) {
+        BridgeService s = sInstance;
+        if (s == null) return;
+        JSONArray history = PhoneChats.history(ctx, chatId);
+        // на часы ничего не высылаем: чаты с телефона появляются там только
+        // по кнопке обновления (sync-request)
+        s.handleQuery(text, history, chatId);
+    }
+
+    /** Часы запросили синхронизацию: выгружаем все чаты по одному с паузами. */
+    private void sendAllChatsToWatch() {
+        JSONArray chats = PhoneChats.load(this);
+        long delay = 300;
+        for (int i = 0; i < chats.length(); i++) {
+            final JSONObject c = chats.optJSONObject(i);
+            if (c == null) continue;
+            main.postDelayed(() -> {
+                if (currentNode != null) sendChatUpdate(c);
+            }, delay);
+            delay += 400;
+        }
+        log("Часы запросили синхронизацию — отправляю чаты: " + chats.length());
+    }
+
+    /** Обновление одного чата на часы: последние 10 сообщений, текст подрезан. */
+    private void sendChatUpdate(JSONObject chat) {
+        try {
+            JSONObject slim = new JSONObject();
+            slim.put("id", chat.optString("id"));
+            slim.put("title", chat.optString("title", ""));
+            JSONArray msgs = chat.optJSONArray("messages");
+            JSONArray out = new JSONArray();
+            int from = Math.max(0, (msgs == null ? 0 : msgs.length()) - 10);
+            for (int i = from; msgs != null && i < msgs.length(); i++) {
+                JSONObject m = msgs.optJSONObject(i);
+                if (m == null) continue;
+                JSONObject c = new JSONObject();
+                c.put("role", m.optString("role", "user"));
+                String t = m.optString("text", "");
+                c.put("text", t.length() > 2000 ? t.substring(0, 2000) : t);
+                out.put(c);
+            }
+            slim.put("messages", out);
+            if (currentNode == null) return; // синхронизируются при подключении через sync-request
+            JSONObject payload = new JSONObject();
+            payload.put("type", "chat-update");
+            payload.put("chat", slim);
+            Wearable.getMessageApi(this).sendMessage(currentNode,
+                    payload.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable e) {
+            log("Не удалось отправить обновление чата: " + e);
+        }
     }
 
     // ----- подключение к часам -----
@@ -500,6 +580,7 @@ public class BridgeService extends Service {
                     .addOnSuccessListener(aVoid -> main.post(() -> {
                         log("Слушаю сообщения с часов");
                         drainOutbox();
+                        requestSyncFromWatch();
                     }))
                     .addOnFailureListener(e -> main.post(() -> {
                         String msg = String.valueOf(e.getMessage());
@@ -507,6 +588,7 @@ public class BridgeService extends Service {
                             // слушатель и так стоит — это не ошибка
                             log("Слушатель уже зарегистрирован — продолжаю");
                             drainOutbox();
+                            requestSyncFromWatch();
                             return;
                         }
                         log("Не удалось подписаться: " + e.getMessage());
@@ -528,10 +610,28 @@ public class BridgeService extends Service {
                 Object inner = obj.opt("data");
                 obj = inner instanceof JSONObject ? (JSONObject) inner : new JSONObject(String.valueOf(inner));
             }
+            // часы прислали обновление чата (вопрос с клавиатуры, ответ) — мержим
+            if ("chat-update".equals(obj.optString("type"))) {
+                JSONObject chat = obj.optJSONObject("chat");
+                if (chat != null) {
+                    PhoneChats.mergeChat(this, chat, this::notifyChatsChanged);
+                }
+                return;
+            }
+            // часы проснулись и просят выгрузить им состояние чатов с телефона
+            if ("sync-request".equals(obj.optString("type"))) {
+                sendAllChatsToWatch();
+                return;
+            }
+            // чат удалён на часах — убираем и у себя, чтобы sync не вернул его
+            if ("chat-delete".equals(obj.optString("type"))) {
+                PhoneChats.deleteChat(this, obj.optString("id"), this::notifyChatsChanged);
+                return;
+            }
             if (!"query".equals(obj.optString("type"))) return;
             String text = obj.optString("text", "");
             if (text.isEmpty()) return;
-            handleQuery(text, obj.optJSONArray("history"));
+            handleQuery(text, obj.optJSONArray("history"), obj.optString("chatId", ""));
         } catch (Exception e) {
             log("Бад формат: " + raw);
         }
@@ -539,12 +639,12 @@ public class BridgeService extends Service {
 
     // ----- обработка запроса (всё в main-потоке) -----
 
-    private void handleQuery(String text, JSONArray history) {
+    private void handleQuery(String text, JSONArray history, String chatId) {
         for (Pending p : queue) {
             if (p.text.equals(text)) return; // уже ждёт интернета
         }
         if (!inFlight.add(text)) return; // уже в работе (часы могли продублировать)
-        process(new Pending(text, history));
+        process(new Pending(text, history, chatId));
     }
 
     private void process(Pending p) {
@@ -631,8 +731,15 @@ public class BridgeService extends Service {
                     .getJSONObject("message").getString("content"));
             log("ИИ ← " + answer);
             main.post(() -> {
-                sendToWatch("answer", answer);
+                sendAnswer(p.chatId, answer);
                 inFlight.remove(p.text);
+                // ответ попадает в хранилище телефона; на часы идёт только
+                // сам ответ — часы дописывают его в свой чат, если запрос
+                // был с часов, иначе чат появляется там по кнопке обновления
+                if (!p.chatId.isEmpty()) {
+                    PhoneChats.appendMessage(this, p.chatId, "assistant", answer);
+                    notifyChatsChanged();
+                }
             });
         } catch (final Exception e) {
             final boolean net = isInternetAvailable();
@@ -770,6 +877,29 @@ public class BridgeService extends Service {
         }
     }
 
+    /** Ответ ИИ на часы: с chatId, чтобы часы положили его в свой чат. */
+    private void sendAnswer(String chatId, String text) {
+        if (currentNode == null) {
+            stash("answer", text);
+            return;
+        }
+        try {
+            JSONObject reply = new JSONObject();
+            reply.put("type", "answer");
+            reply.put("text", text);
+            if (chatId != null && !chatId.isEmpty()) reply.put("chatId", chatId);
+            byte[] bytes = reply.toString().getBytes(StandardCharsets.UTF_8);
+            Wearable.getMessageApi(this).sendMessage(currentNode, bytes)
+                    .addOnSuccessListener(aVoid -> main.post(() -> {
+                        everWorked = true;
+                        log("Отправлено на часы: answer");
+                    }))
+                    .addOnFailureListener(e -> stash("answer", text));
+        } catch (Throwable e) {
+            stash("answer", text);
+        }
+    }
+
     /** Ответ, который не удалось доставить — отправим при подключении часов. */
     private void stash(String type, String text) {
         main.post(() -> {
@@ -784,6 +914,19 @@ public class BridgeService extends Service {
         List<String[]> copy = new ArrayList<>(outbox);
         outbox.clear();
         for (String[] m : copy) sendToWatch(m[0], m[1]);
+    }
+
+    /** Попросить часы выгрузить чаты: телефон подтянет их состояние. */
+    private void requestSyncFromWatch() {
+        if (currentNode == null) return;
+        try {
+            JSONObject req = new JSONObject();
+            req.put("type", "sync-request");
+            Wearable.getMessageApi(this).sendMessage(currentNode,
+                    req.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable e) {
+            log("Не удалось запросить синхронизацию: " + e);
+        }
     }
 
     // ----- уведомление и лог -----

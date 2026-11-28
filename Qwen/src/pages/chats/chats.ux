@@ -10,12 +10,20 @@
       </list-item>
     </list>
 
-    <!-- плавающая кнопка поверх списка -->
-    <div class="new-btn" if="{{ !confirmDel }}" onclick="newChat">
-      <text class="new-btn-label">Новый чат</text>
+    <!-- кнопки внизу: новый чат и обновление с телефоном -->
+    <div class="btn-row" if="{{ !confirmDel }}">
+      <div class="round-btn accent" onclick="newChat">
+        <text class="round-btn-t">+</text>
+      </div>
+      <div class="round-btn" onclick="refreshAll">
+        <text class="round-btn-t">{{ syncLabel }}</text>
+      </div>
     </div>
 
-    <!-- подтверждение удаления: текст сверху, «Удалить» ниже, «Отмена» внизу -->
+    <!-- скрытый холст: им меряем ширину глифа ↻, сам ничего не рисует -->
+    <canvas id="fontprobe" class="fontprobe"></canvas>
+
+    <!-- подтверждение удаления по долгому нажатию -->
     <div class="confirm" if="{{ confirmDel }}">
       <text class="confirm-title">Удалить чат</text>
       <text class="confirm-name">{{ delName }}</text>
@@ -39,13 +47,44 @@ export default {
     chats: [], // показ в порядке свежести: самый свежий сверху
     confirmDel: false,
     delName: "",
-    delId: "", // id удаляемого чата
-    delThenNew: false // true — после удаления открыть новый чат
+    delId: "",
+    delThenNew: false, // true — после подтверждения открыть новый чат
+    syncLabel: "↻" // глиф кнопки обновления; во время синхронизации — многоточие
   },
 
   onShow() {
     // перечитываем при каждом показе: вернулись из чата — список обновился
     this.refresh()
+    // пока список на экране, пришедшие с телефона обновления перерисовывают его
+    this.$app.$def.chatsUpdated = () => {
+      this.stopSync()
+      this.refresh()
+    }
+    // синхронизация с телефоном теперь только по кнопке обновления
+  },
+
+  onReady() {
+    // API проверки шрифта в Vela нет: сравниваем ширину ↻ с шириной
+    // заведомо отсутствующего глифа — равны, значит шрифт ↻ не рисует
+    this._icon = "↻"
+    try {
+      const ctx = this.$element("fontprobe").getContext("2d")
+      if (ctx && typeof ctx.measureText === "function") {
+        const width = s => (ctx.measureText(s).width || 0)
+        const missing = width("")
+        const glyph = width("↻") > 0 && width("↻") !== missing ? "↻"
+          : width("⟳") > 0 && width("⟳") !== missing ? "⟳"
+          : "R"
+        this._icon = glyph
+        this.syncLabel = glyph
+      }
+    } catch (e) {
+      // измерить не удалось — остаётся ↻
+    }
+  },
+
+  onHide() {
+    this.$app.$def.chatsUpdated = null
   },
 
   // перезагрузка списка из хранилища; вызывается и из onShow, и после удаления
@@ -70,6 +109,23 @@ export default {
     router.push({ uri: "/pages/index", params: { chatId: this.chats[idx].id } })
   },
 
+  // кнопка обновления: просим телефон выгрузить все чаты. На часах глиф
+  // меняется на многоточие, пока ответ не пришёл (или не прошло 3 секунды)
+  refreshAll() {
+    if (this._syncing) return
+    this._syncing = true
+    this.syncLabel = "..."
+    this.$app.$def.conn.send({ data: { type: "sync-request" }, fail: () => {} })
+    setTimeout(() => this.stopSync(), 3000)
+  },
+
+  stopSync() {
+    if (!this._syncing) return
+    this._syncing = false
+    this.syncLabel = this._icon || "↻"
+  },
+
+  // переполнение: сначала спрашиваем про удаление самого старого
   newChat() {
     this.$app.$def.loadChats(chats => {
       if (chats.length >= MAX_CHATS) {
@@ -84,7 +140,7 @@ export default {
     })
   },
 
-  // долгое нажатие на чат — удалить именно его, без перехода в новый чат
+  // долгое нажатие на чат — показать подтверждение
   askDelete(idx) {
     this.delId = this.chats[idx].id
     this.delName = this.chats[idx].title || "Чат"
@@ -94,22 +150,14 @@ export default {
 
   confirmYes() {
     this.confirmDel = false
-    this.$app.$def.loadChats(chats => {
-      for (let i = 0; i < chats.length; i++) {
-        if (chats[i].id === this.delId) chats.splice(i, 1)
-      }
-      this.$app.$def.saveChats(chats)
-      if (this.delThenNew) {
-        router.push({ uri: "/pages/index", params: { chatId: "" } })
-      } else {
-        this.refresh() // обновить список сразу после удаления
-      }
-    })
+    this.$app.$def.deleteChat(this.delId)
+    if (this.delThenNew) router.push({ uri: "/pages/index", params: { chatId: "" } })
   },
 
   confirmNo() {
     this.confirmDel = false
   }
+
 }
 </script>
 
@@ -135,8 +183,8 @@ export default {
 }
 
 .scroller {
-  /* весь экран: кнопка «Новый чат» плавающая и список идёт под ней */
-  height: 520px;
+  /* всё место над кнопками: список листается, кнопки идут ниже в потоке */
+  flex: 1;
   width: 100%;
 }
 
@@ -167,29 +215,44 @@ export default {
   lines: 1;
 }
 
-.new-btn {
-  /* плавающая: висит поверх списка, с заливкой */
-  position: absolute;
-  left: 40px;
-  right: 40px;
-  bottom: 34px;
-  height: 48px;
+.btn-row {
+  /* обычный поток: на абсолютном позиционировании Vela даёт горизонтальный
+    сдвиг страницы, и жест «назад» перестаёт работать */
+  width: 100%;
+  height: 96px;
+  flex-direction: row;
   justify-content: center;
   align-items: center;
-  border-radius: 24px;
+}
+
+.round-btn {
+  width: 52px;
+  height: 52px;
+  margin: 0 12px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 26px;
+  background-color: #3a3835;
+}
+
+.round-btn.accent {
   background-color: #d97757;
 }
 
-.new-btn-label {
-  font-size: 17px;
+.round-btn-t {
+  font-size: 26px;
   font-weight: bold;
   color: #ffffff;
   text-align: center;
 }
 
+.fontprobe {
+  width: 2px;
+  height: 2px;
+}
+
 .confirm {
-  /* обычный поток вместо оверлея: на абсолютном позиционировании
-    Vela жмёт текст в узкую колонку и рвёт по слогам */
+  /* обычный поток: на абсолютном позиционировании Vela рвёт текст по слогам */
   flex: 1;
   width: 100%;
   flex-direction: column;
@@ -218,7 +281,7 @@ export default {
 .cbtn {
   width: 100%;
   height: 66px;
-  margin-bottom: 0;
+  margin-bottom: 22px;
   justify-content: center;
   align-items: center;
   border-radius: 20px;
@@ -227,9 +290,6 @@ export default {
 
 .cbtn.cancel {
   margin-top: 22px;
-}
-
-.cbtn.cancel {
   margin-bottom: 0;
   background-color: #3a3835;
 }
@@ -241,11 +301,5 @@ export default {
   text-align: center;
 }
 
-.cbtn-t {
-  font-size: 19px;
-  font-weight: bold;
-  color: #ffffff;
-  text-align: center;
-}
 
 </style>

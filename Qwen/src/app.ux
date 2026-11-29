@@ -9,6 +9,14 @@ export default {
     // чаты, в которые часы сами отправляли запрос: только их ответы
     // дописываются в хранилище сразу (чаты с телефона — по кнопке обновления)
     this._sent = {}
+    // «сознательно новый чат»: флаг ставит только кнопка «+» в списке чатов,
+    // клавиатура снимает его при отправке. Возврат с экрана чата на клавиатуру
+    // возвращает исходные параметры (chatId пустой) — без флага каждое
+    // следующее сообщение создавало бы новый чат
+    this.composeNew = false
+    // последний чат, в который писали с клавиатуры или открыли из списка:
+    // возврат на клавиатуру из чата продолжает именно его
+    this.lastChatId = ""
 
     this.conn.onmessage = data => {
       try {
@@ -21,14 +29,46 @@ export default {
             ts: Date.now()
           }
           // ответ на запрос с часов — телефон больше не присылает весь чат,
-          // дописываем ответ в чат сами
+          // дописываем ответ в чат сами (ts ставит телефон, он же попадёт в синк)
           if (msg.type === "answer" && msg.chatId && this._sent[msg.chatId]) {
             delete this._sent[msg.chatId]
-            this.appendAnswer(msg.chatId, msg.text)
+            this.appendAnswer(msg.chatId, msg.text, msg.ts)
           }
         } else if (msg.type === "chat-update" && msg.chat) {
           // телефон прислал состояние чата (вопрос/ответ с телефона) — мержим
           this.mergeChat(msg.chat)
+        } else if (msg.type === "chat-delete" && msg.id) {
+          // чат удалён на телефоне — убираем и здесь, синк его не вернёт.
+          // Без ответного chat-delete: телефон уже знает об удалении
+          if (this._deleted.indexOf(msg.id) === -1) {
+            this._deleted.push(msg.id)
+            if (this._deleted.length > 50) this._deleted.shift()
+          }
+          this.loadChats(chats => {
+            let removed = false
+            for (let i = 0; i < chats.length; i++) {
+              if (chats[i].id === msg.id) {
+                chats.splice(i, 1)
+                removed = true
+                break
+              }
+            }
+            if (removed) {
+              this.saveChats(chats)
+              if (this.chatsUpdated) this.chatsUpdated(msg.id)
+            }
+          })
+        } else if (msg.type === "chat-title" && msg.chatId && msg.title) {
+          // телефон придумал название чата — заменяем автоназвание из вопроса
+          this.loadChats(chats => {
+            for (let i = 0; i < chats.length; i++) {
+              if (chats[i].id !== msg.chatId) continue
+              chats[i].title = msg.title
+              this.saveChats(chats)
+              if (this.chatsUpdated) this.chatsUpdated(msg.chatId)
+              return
+            }
+          })
         } else if (msg.type === "sync-request") {
           // телефон просит выгрузить чаты — шлём их по одному, подрезав
           this.loadChats(chats => {
@@ -44,6 +84,10 @@ export default {
 
     // кеш чатов: память гарантированно работает, storage — если поддерживается
     this._chats = null
+    // есть несохранённое: повторные попытки записи пишут актуальный кеш
+    this._dirty = false
+    // storage на часах отвечает не сразу — повторное чтение делаем один раз
+    this._storageRetried = false
     // колбэк открытых страниц: вызывается, когда чаты обновились с телефона
     this.chatsUpdated = null
     // надгробия удалённых чатов: синхронизация их не воскрешает
@@ -78,6 +122,29 @@ export default {
     const fallback = () => {
       if (!this._chats) this._chats = []
       cb(this._chats)
+      // storage мог быть ещё не готов — через 5 секунд пробуем ещё раз,
+      // если в памяти пока ничего нет и ничего не записывали
+      if (this._storageRetried) return
+      this._storageRetried = true
+      setTimeout(() => {
+        if (this._dirty || (this._chats && this._chats.length > 0)) return
+        try {
+          storage.get({
+            key: "chats",
+            success: data => {
+              try {
+                const saved = JSON.parse(data)
+                if (saved && saved.length > 0
+                    && (!this._chats || this._chats.length === 0)) {
+                  this._chats = saved
+                  if (this.chatsUpdated) this.chatsUpdated("")
+                }
+              } catch (e) {}
+            },
+            fail: () => {}
+          })
+        } catch (e) {}
+      }, 5000)
     }
     try {
       storage.get({
@@ -99,11 +166,124 @@ export default {
 
   saveChats(chats) {
     this._chats = chats
-    try {
-      storage.set({ key: "chats", value: JSON.stringify(chats), fail: () => {} })
-    } catch (e) {
-      // storage недоступен — чаты живут в памяти до перезапуска приложения
+    this._dirty = true
+    this.writeStorage(0)
+  },
+
+  // запись в storage с повторами: на часах он может не ответить сразу,
+  // а без записи чаты пропадают при перезапуске приложения
+  writeStorage(attempt) {
+    const chats = this._chats
+    const again = () => {
+      if (attempt >= 2) return // storage так и не ожил — остаёмся в памяти
+      setTimeout(() => this.writeStorage(attempt + 1), 5000)
     }
+    try {
+      storage.set({
+        key: "chats",
+        value: JSON.stringify(chats),
+        success: () => {
+          this._dirty = false
+        },
+        fail: again
+      })
+    } catch (e) {
+      again()
+    }
+  },
+
+  // ---- измерение и раскладка текста ----
+
+  // раскладка текста по строкам заданной ширины: слова переносятся целиком,
+  // слово длиннее строки рвётся по буквам (Vela text длинные слова не рвёт,
+  // поэтому страницы рисуют переносы сами — склеивают строки через \n).
+  // \n во входном тексте — принудительный перенос. Ширина букв меряется
+  // canvas-ом (measureText); если замер недоступен — прикидка по классам букв
+  wrapLines(ctx, text, usable, fontSize) {
+    const t = String(text || "")
+    if (!(usable > 10)) return t.split("\n")
+    let measure = null
+    try {
+      if (ctx && typeof ctx.measureText === "function") {
+        ctx.font = (fontSize || 16) + "px sans-serif"
+        if (ctx.measureText("ШШШШ").width > 0) {
+          measure = s => (ctx.measureText(s).width || 0)
+          this._measureMode = "canvas"
+        }
+      }
+    } catch (e) {}
+    if (!measure) {
+      measure = s => this.estimateWidth(s, fontSize || 16)
+      this._measureMode = "классы"
+    }
+    try {
+      const space = measure(" ")
+      const out = []
+      const paragraphs = t.split("\n")
+      for (let p = 0; p < paragraphs.length; p++) {
+        let line = ""
+        let cur = 0
+        const words = paragraphs[p].split(" ")
+        for (let i = 0; i < words.length; i++) {
+          const word = words[i]
+          if (word === "") {
+            if (line) {
+              line += " "
+              cur += space
+            }
+            continue
+          }
+          const ww = measure(word)
+          if (ww > usable) {
+            // слово шире строки — рвём по буквам
+            for (let j = 0; j < word.length; j++) {
+              const chW = measure(word.charAt(j))
+              if (cur + chW > usable && line) {
+                out.push(line)
+                line = ""
+                cur = 0
+              }
+              line += word.charAt(j)
+              cur += chW
+            }
+            continue
+          }
+          const add = line ? space + ww : ww
+          if (cur + add > usable) {
+            out.push(line)
+            line = word
+            cur = ww
+          } else {
+            if (line) line += " "
+            line += word
+            cur += add
+          }
+        }
+        out.push(line) // конец абзаца — даже пустой
+      }
+      return out.length ? out : [""]
+    } catch (e) {
+      return t.split("\n")
+    }
+  },
+
+  // прикидка ширины по классам букв (px при 16px): грубая, но отличает
+  // широкие ШЩМ от узких единиц — главное, чего не умел счёт по символам
+  estimateWidth(s, fontSize) {
+    let w = 0
+    for (let i = 0; i < s.length; i++) w += this.charW(s.charAt(i))
+    return w * (fontSize || 16) / 16
+  },
+
+  charW(ch) {
+    if (" il1I.,;:'\"".indexOf(ch) >= 0) return 5
+    if ("ШЩМЖЫЮФшщмжыюфW@".indexOf(ch) >= 0) return 16
+    const c = ch.charCodeAt(0)
+    if (c >= 0x400 && c <= 0x4ff) return 11 // кириллица
+    if (ch >= "A" && ch <= "Z") return 12
+    if (ch >= "a" && ch <= "z") return 9
+    if (ch >= "0" && ch <= "9") return 9
+    return 10
   },
 
   // запрос к ИИ с часов: помечаем чат, чтобы ответ дописался в хранилище
@@ -114,7 +294,7 @@ export default {
 
   // дописать ответ ИИ в существующий чат. Новый чат не создаём: чаты,
   // которых на часах нет, появляются только по кнопке обновления
-  appendAnswer(chatId, text) {
+  appendAnswer(chatId, text, ts) {
     if (!text) return
     this.loadChats(chats => {
       for (let i = 0; i < chats.length; i++) {
@@ -123,7 +303,7 @@ export default {
         const last = msgs[msgs.length - 1]
         // уже дописан (например, открытый чат успел сам) — не дублируем
         if (last && last.role === "assistant" && last.text === text) return
-        msgs.push({ role: "assistant", text })
+        msgs.push({ role: "assistant", text, ts: ts || Date.now() })
         this.saveChats(chats)
         if (this.chatsUpdated) this.chatsUpdated(chatId)
         return
@@ -132,7 +312,10 @@ export default {
   },
 
   // вмержить чат с телефона: свои сообщения сохраняются, чужие добавляются,
-  // дубли (одинаковые role+text) не плодятся — так история не теряется ни там, ни там
+  // дубли не плодятся — так история не теряется ни там, ни там. Совпадение —
+  // по role+text+ts (ts есть у новых сообщений и путешествует с ними, поэтому
+  // одинаковые подряд сообщения не склеиваются); старые сообщения без ts
+  // совпадают с любым ts — иначе после обновления синк раздвоил бы историю
   mergeChat(chat) {
     if (!chat || !chat.id) return
     // чат удалён на этом устройстве — не воскрешаем его из синхронизации
@@ -151,14 +334,23 @@ export default {
         chats.push(target)
       }
       if (!target.title && chat.title) target.title = chat.title
-      const known = target.messages.map(m => m.role + "|" + m.text)
+      const same = (a, b) => a.role === b.role && a.text === b.text
+        && (!a.ts || !b.ts || String(a.ts) === String(b.ts))
       const inc = chat.messages || []
       for (let i = 0; i < inc.length; i++) {
         const m = inc[i]
         if (!m || !m.text) continue
-        if (known.indexOf(m.role + "|" + m.text) === -1) {
-          target.messages.push({ role: m.role, text: m.text })
-          known.push(m.role + "|" + m.text)
+        let hit = false
+        for (let j = 0; j < target.messages.length; j++) {
+          if (same(target.messages[j], m)) {
+            hit = true
+            break
+          }
+        }
+        if (!hit) {
+          const copy = { role: m.role, text: m.text }
+          if (m.ts) copy.ts = m.ts
+          target.messages.push(copy)
         }
       }
       this.saveChats(chats)
@@ -173,7 +365,7 @@ function trimChat(c) {
   const from = Math.max(0, c.messages.length - 10)
   for (let i = from; i < c.messages.length; i++) {
     const m = c.messages[i]
-    msgs.push({ role: m.role, text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text })
+    msgs.push({ role: m.role, text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text, ts: m.ts })
   }
   return { id: c.id, title: c.title, messages: msgs }
 }

@@ -27,17 +27,43 @@ public final class PhoneChats {
     static final int MAX_MESSAGES = 100; // на сообщение в истории телефона
     static final int MAX_TEXT = 2000; // длина одного сообщения в хранилище
 
-    /** Чаты, удалённые на часах: синхронизация их не должна возвращать. */
-    private static final java.util.Set<String> deletedIds =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /**
+     * Чаты, удалённые на этом устройстве: синк и мерж их не должны возвращать.
+     * Живут в SharedPreferences — иначе после перезапуска сервиса удалённый
+     * на телефоне чат воскрес бы из хранилища часов.
+     */
+    static java.util.Set<String> deletedIds(Context ctx) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try {
+            String raw = ctx.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                    .getString("deleted_ids", "");
+            if (!raw.isEmpty()) {
+                JSONArray arr = new JSONArray(raw);
+                for (int i = 0; i < arr.length(); i++) out.add(arr.optString(i));
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private static void rememberDeleted(Context ctx, String id) {
+        try {
+            java.util.Set<String> ids = deletedIds(ctx);
+            ids.add(id);
+            while (ids.size() > 50) ids.remove(ids.iterator().next());
+            ctx.getSharedPreferences("bridge", Context.MODE_PRIVATE).edit()
+                    .putString("deleted_ids", new JSONArray(ids).toString()).apply();
+        } catch (Throwable ignored) {
+        }
+    }
 
     private PhoneChats() {
     }
 
-    /** Удалить чат (пришло с часов) и запомнить, чтобы sync его не вернул. */
+    /** Удалить чат и запомнить, чтобы sync его не вернул (и часы его убрали). */
     public static void deleteChat(Context ctx, String id, Listener notify) {
         if (id == null || id.isEmpty()) return;
-        deletedIds.add(id);
+        rememberDeleted(ctx, id);
         JSONArray chats = load(ctx);
         boolean removed = false;
         for (int i = 0; i < chats.length(); i++) {
@@ -89,10 +115,29 @@ public final class PhoneChats {
         return null;
     }
 
+    /** Переименовать чат (название придумал ИИ). false — чата нет. */
+    public static boolean renameChat(Context ctx, String chatId, String title, Listener notify) {
+        JSONArray chats = load(ctx);
+        JSONObject chat = find(chats, chatId);
+        if (chat == null) return false;
+        try {
+            chat.put("title", title);
+            save(ctx, chats);
+            if (notify != null) notify.onChatsChanged();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Новый чат: при переполнении самый старый уходит. Возвращает созданный. */
     public static JSONObject create(Context ctx, String firstText) {
         JSONArray chats = load(ctx);
-        if (chats.length() >= MAX_CHATS) chats.remove(0);
+        if (chats.length() >= MAX_CHATS) {
+            JSONObject oldest = chats.optJSONObject(0);
+            if (oldest != null) rememberDeleted(ctx, oldest.optString("id"));
+            chats.remove(0);
+        }
         JSONObject chat = new JSONObject();
         String id = String.valueOf(System.currentTimeMillis());
         String title = firstText.length() > 24 ? firstText.substring(0, 24) + "..." : firstText;
@@ -107,8 +152,24 @@ public final class PhoneChats {
         return chat;
     }
 
-    /** Добавить сообщение в чат (чат создаётся при необходимости). */
     public static void appendMessage(Context ctx, String chatId, String role, String text) {
+        appendMessage(ctx, chatId, role, text, null, 0);
+    }
+
+    public static void appendMessage(Context ctx, String chatId, String role, String text, String img) {
+        appendMessage(ctx, chatId, role, text, img, 0);
+    }
+
+    /**
+     * Добавить сообщение в чат (чат создаётся при необходимости).
+     * img — путь к файлу фото в filesDir/images или null; на часы это поле
+     * не уходит (sendChatUpdate его отрезает), там остаётся только текст.
+     * ts — время создания (мс), путешествует с сообщением через синк и повторы;
+     * 0 — проставить сейчас. Дубль — то же role+text+фото+ts: одинаковые
+     * сообщения с разными ts (два подряд «Да») больше не склеиваются.
+     */
+    public static void appendMessage(Context ctx, String chatId, String role, String text,
+                                     String img, long ts) {
         if (text == null || text.isEmpty()) return;
         if (text.length() > MAX_TEXT) text = text.substring(0, MAX_TEXT);
         JSONArray chats = load(ctx);
@@ -120,15 +181,21 @@ public final class PhoneChats {
                 msgs = new JSONArray();
                 chat.put("messages", msgs);
             }
-            // защита от дублей: такое сообщение уже последним — не добавляем
+            if (ts <= 0) ts = System.currentTimeMillis();
+            // защита от дублей: строгое совпадение, включая ts
+            String imgKey = img == null ? "" : img;
             if (msgs.length() > 0) {
                 JSONObject last = msgs.optJSONObject(msgs.length() - 1);
                 if (last != null && role.equals(last.optString("role"))
-                        && text.equals(last.optString("text"))) return;
+                        && text.equals(last.optString("text"))
+                        && imgKey.equals(last.optString("img", ""))
+                        && ts == last.optLong("ts", 0)) return;
             }
             JSONObject m = new JSONObject();
             m.put("role", role);
             m.put("text", text);
+            m.put("ts", ts);
+            if (img != null && !img.isEmpty()) m.put("img", img);
             msgs.put(m);
             while (msgs.length() > MAX_MESSAGES) msgs.remove(0);
             save(ctx, chats);
@@ -144,12 +211,16 @@ public final class PhoneChats {
         try {
             String id = incoming.optString("id", "");
             if (id.isEmpty()) return;
-            if (deletedIds.contains(id)) return; // удалён на часах — не воскрешаем
+            if (deletedIds(ctx).contains(id)) return; // удалён — не воскрешаем
             JSONArray chats = load(ctx);
             JSONObject target = find(chats, id);
             boolean changed = false;
             if (target == null) {
-                if (chats.length() >= MAX_CHATS) chats.remove(0);
+                if (chats.length() >= MAX_CHATS) {
+                    JSONObject oldest = chats.optJSONObject(0);
+                    if (oldest != null) rememberDeleted(ctx, oldest.optString("id"));
+                    chats.remove(0);
+                }
                 target = new JSONObject();
                 target.put("id", id);
                 target.put("title", incoming.optString("title", "Чат"));
@@ -174,12 +245,18 @@ public final class PhoneChats {
                 String role = m.optString("role", "user");
                 String text = m.optString("text", "");
                 if (text.isEmpty()) continue;
-                // есть ли уже такое сообщение в истории
+                long ts = m.optLong("ts", 0);
+                // совпадение по role+text; ts учитываем, когда он есть с обеих
+                // сторон: сообщения с разными ts — разные, без ts — совпадают
+                // с любым (совместимость со старыми данными)
                 boolean known = false;
                 for (int j = 0; j < msgs.length(); j++) {
                     JSONObject k = msgs.optJSONObject(j);
-                    if (k != null && role.equals(k.optString("role"))
-                            && text.equals(k.optString("text"))) {
+                    if (k == null) continue;
+                    long kts = k.optLong("ts", 0);
+                    if (role.equals(k.optString("role"))
+                            && text.equals(k.optString("text"))
+                            && (ts == 0 || kts == 0 || ts == kts)) {
                         known = true;
                         break;
                     }
@@ -188,6 +265,8 @@ public final class PhoneChats {
                     JSONObject copy = new JSONObject();
                     copy.put("role", role);
                     copy.put("text", text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) : text);
+                    if (ts > 0) copy.put("ts", ts);
+                    if (m.has("img") && !m.optString("img", "").isEmpty()) copy.put("img", m.optString("img"));
                     msgs.put(copy);
                     changed = true;
                 }
@@ -214,10 +293,40 @@ public final class PhoneChats {
                 JSONObject h = new JSONObject();
                 h.put("role", m.optString("role", "user"));
                 h.put("text", m.optString("text", ""));
+                long ts = m.optLong("ts", 0);
+                if (ts > 0) h.put("ts", ts);
+                String img = m.optString("img", "");
+                if (!img.isEmpty()) h.put("img", img);
                 out.put(h);
             }
         } catch (Exception ignored) {
         }
         return out;
+    }
+
+    /**
+     * Удалить фото-файлы, на которые больше не ссылается ни одно сообщение
+     * (после удаления чатов и обрезки истории). Вызывается при старте моста.
+     */
+    public static void cleanupImages(Context ctx) {
+        try {
+            java.util.Set<String> used = new java.util.HashSet<>();
+            JSONArray chats = load(ctx);
+            for (int i = 0; i < chats.length(); i++) {
+                JSONObject c = chats.optJSONObject(i);
+                JSONArray msgs = c == null ? null : c.optJSONArray("messages");
+                for (int j = 0; msgs != null && j < msgs.length(); j++) {
+                    JSONObject m = msgs.optJSONObject(j);
+                    if (m == null) continue;
+                    String img = m.optString("img", "");
+                    if (!img.isEmpty()) used.add(new File(img).getName());
+                }
+            }
+            File[] files = ChatImages.imagesDir(ctx).listFiles();
+            for (int i = 0; files != null && i < files.length; i++) {
+                if (!used.contains(files[i].getName())) files[i].delete();
+            }
+        } catch (Throwable ignored) {
+        }
     }
 }

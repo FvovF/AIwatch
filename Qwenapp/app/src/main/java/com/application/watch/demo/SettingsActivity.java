@@ -3,9 +3,18 @@ package com.application.watch.demo;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Страница настроек: адрес API (Base URL), модель и ключ нейросети.
@@ -13,6 +22,9 @@ import android.widget.Toast;
  * тем, что зашито в коде. Всё хранится в SharedPreferences ("bridge"),
  * BridgeService читает значения при каждом запросе, поэтому изменение
  * действует сразу, без перезапуска сервиса.
+ * Кнопка «Проверить подключение» отправляет тестовый запрос с теми значениями,
+ * что сейчас в полях, и показывает код ответа — чтобы не ждать первой отправки
+ * с часов, чтобы узнать, что ключ неверный.
  */
 public class SettingsActivity extends Activity {
 
@@ -29,6 +41,7 @@ public class SettingsActivity extends Activity {
             urlView.setText(prefs.getString("base_url", BridgeService.DEFAULT_API_URL));
             modelView.setText(prefs.getString("model", BridgeService.DEFAULT_MODEL));
             keyView.setText(prefs.getString("api_key", ""));
+            findViewById(R.id.btn_test).setOnClickListener(v -> testConnection());
             findViewById(R.id.save_settings).setOnClickListener(v -> {
                 String url = urlView.getText().toString().trim();
                 if (url.isEmpty()) url = BridgeService.DEFAULT_API_URL; // пустое поле — вернуть заводской адрес
@@ -46,6 +59,91 @@ public class SettingsActivity extends Activity {
         } catch (Throwable e) {
             showFallbackUi(e);
         }
+    }
+
+    /** Тестовый запрос с значениями из полей: адрес + модель + ключ. */
+    private void testConnection() {
+        try {
+            final Button btn = findViewById(R.id.btn_test);
+            final String url = urlOr(urlView());
+            final String model = modelOr(modelView());
+            final String key = textOf(keyView());
+            if (key.isEmpty()) {
+                Toast.makeText(this, "Сначала введи ключ", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            btn.setEnabled(false);
+            btn.setText("Проверяю...");
+            new Thread(() -> {
+                String result;
+                int code = 0;
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("model", model);
+                    body.put("max_tokens", 5);
+                    JSONArray messages = new JSONArray();
+                    messages.put(new JSONObject().put("role", "user").put("content", "ping"));
+                    body.put("messages", messages);
+                    HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    conn.setRequestProperty("Authorization", "Bearer " + key);
+                    conn.setDoOutput(true);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                    code = conn.getResponseCode();
+                    result = code < 400
+                            ? "Подключение работает — модель " + model + " отвечает"
+                            : "Ошибка HTTP " + code + ": " + BridgeService.httpHint(code);
+                } catch (Exception e) {
+                    result = "Нет связи с сервисом: " + shortMsg(e)
+                            + ". Проверь адрес и интернет (для 403 — включи VPN)";
+                }
+                final String r = result;
+                runOnUiThread(() -> {
+                    btn.setEnabled(true);
+                    btn.setText("Проверить подключение");
+                    Toast.makeText(this, r, Toast.LENGTH_LONG).show();
+                });
+            }, "settings-test").start();
+        } catch (Throwable e) {
+            Toast.makeText(this, "Не удалось проверить: " + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private EditText urlView() {
+        return findViewById(R.id.base_url);
+    }
+
+    private EditText modelView() {
+        return findViewById(R.id.model);
+    }
+
+    private EditText keyView() {
+        return findViewById(R.id.api_key);
+    }
+
+    private static String textOf(EditText v) {
+        return v == null ? "" : v.getText().toString().trim();
+    }
+
+    private String urlOr(EditText v) {
+        String s = textOf(v);
+        return s.isEmpty() ? BridgeService.DEFAULT_API_URL : s;
+    }
+
+    private String modelOr(EditText v) {
+        String s = textOf(v);
+        return s.isEmpty() ? BridgeService.DEFAULT_MODEL : s;
+    }
+
+    private static String shortMsg(Throwable e) {
+        String s = String.valueOf(e.getMessage());
+        return s.isEmpty() ? e.getClass().getSimpleName()
+                : (s.length() > 120 ? s.substring(0, 120) : s);
     }
 
     /** Минимальный экран вместо упавшего интерфейса — никогда не бывает пустым. */

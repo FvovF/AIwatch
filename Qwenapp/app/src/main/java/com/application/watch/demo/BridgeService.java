@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.provider.Settings;
@@ -30,6 +31,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -60,14 +62,20 @@ public class BridgeService extends Service {
     static final String DEFAULT_API_URL = "https://api.groq.com/openai/v1/chat/completions";
     static final String DEFAULT_MODEL = "qwen/qwen3.8-27b";
     private static final String SYSTEM_PROMPT =
-            "Отвечай на русском языке (или на языке вопроса). На обычный вопрос отвечай кратко, "
-            + "в одно-два предложения, без вступлений — только суть. Если прислали математический "
-            + "пример, уравнение или задачу — сначала строка «Ответ:» и результат, а потом "
-            + "решение как в школе: по действиям, каждое действие с новой строки, с нумерацией "
-            + "1), 2), 3) и промежуточными вычислениями. Если задание творческое или объёмное "
-            + "(сочинение, изложение, рассказ, эссе и подобное) — пиши полноценно и не ограничивай "
-            + "себя по объёму, как требует задание. Пиши только обычным текстом: без markdown, "
-            + "без звёздочек, решёток, подчёркиваний, кавычек-тильда, стрелок, эмодзи.";
+            "Отвечай на русском языке (или на языке вопроса). Ответы читают на крошечном экране "
+            + "часов — отвечай максимально коротко и по делу, без вступлений, воды и повторов "
+            + "вопроса. На обычный вопрос — одно короткое предложение, максимум два; списки и "
+            + "перечисления — только если спросили. Если прислали математический пример, "
+            + "уравнение или задачу — сначала строка «Ответ:» и результат, затем решение как "
+            + "в школе: только действия с вычислениями, нумерация 1), 2), 3), без словесных "
+            + "пояснений. Если задана задача по физике — коротко, как в тетради: строка "
+            + "«Дано:» — по одной величине в строке, строка «Найти:», строка «СИ:» (если "
+            + "переводить нечего — «без перевода»), строка «Решение:» — формула, подстановка "
+            + "чисел, результат, без словесных пояснений, и строка «Ответ:» с единицами "
+            + "измерения. Умножение в вычислениях — звёздочкой *. Если задание творческое или "
+            + "объёмное (сочинение, изложение, рассказ, эссе) — пиши полноценно, как требует "
+            + "задание. Пиши только обычным текстом: без markdown, звёздочек-выделений, "
+            + "решёток, подчёркиваний, кавычек-тильда, стрелок, эмодзи.";
 
     private static final String CHANNEL_ID = "bridge";
     private static final int NOTIF_ID = 1;
@@ -96,9 +104,15 @@ public class BridgeService extends Service {
         void onChatsChanged();
     }
 
+    /** Слушатель для ChatActivity: ошибка запроса — показать её в открытом чате. */
+    public interface ErrorListener {
+        void onError(String chatId, String message);
+    }
+
     private static final ArrayDeque<String> logBuffer = new ArrayDeque<>();
     private static volatile UiListener ui;
     private static volatile ChatsListener chatsListener;
+    private static volatile ErrorListener errorListener;
     private static volatile String lastStatus = "";
     /** Экземпляр сервиса — нужен ChatActivity, чтобы отправить сообщение в ИИ. */
     private static volatile BridgeService sInstance;
@@ -126,14 +140,24 @@ public class BridgeService extends Service {
 
     private static final class Pending {
         final String text;
+        final String imgPath; // фото в запросе: файл в filesDir/images или null
+        final long ts; // время создания вопроса; повтор с часов несёт тот же ts
         final JSONArray history; // предыдущие сообщения чата: [{role, text}, ...]
         final String chatId; // чат, в который попадёт вопрос и ответ ("" — старые часы)
         int retries = 0;
 
-        Pending(String text, JSONArray history, String chatId) {
+        Pending(String text, String imgPath, long ts, JSONArray history, String chatId) {
             this.text = text;
+            this.imgPath = imgPath;
+            this.ts = ts;
             this.history = history != null ? history : new JSONArray();
             this.chatId = chatId == null ? "" : chatId;
+        }
+
+        /** Ключ защиты от дублей: текст + ts + фото. Повтор с часов — тот же ts,
+         * а два одинаковых сообщения, отправленных в разное время, различаются. */
+        String key() {
+            return text + "|" + ts + "|" + (imgPath == null ? "" : imgPath);
         }
     }
 
@@ -187,6 +211,8 @@ public class BridgeService extends Service {
         }
         log("Мост запущен, ищу часы...");
         log("Совет: на Xiaomi/MiUI разреши этому приложению Автозапуск и поставь 'Нет ограничений' в экономии батареи");
+        // фото-файлы, оставшиеся от удалённых чатов и обрезанной истории
+        new Thread(() -> PhoneChats.cleanupImages(this), "img-cleanup").start();
         main.post(pollNodes);
         main.postDelayed(watchdog, 8000);
     }
@@ -234,6 +260,17 @@ public class BridgeService extends Service {
         chatsListener = l;
     }
 
+    /** Слушатель ошибок запроса для интерфейса (ChatActivity). */
+    public static void setErrorListener(ErrorListener l) {
+        errorListener = l;
+    }
+
+    /** Ошибка запроса — показать в чате телефона (в хранилище не пишется). */
+    private void notifyPhoneError(String chatId, String message) {
+        ErrorListener l = errorListener;
+        if (l != null) main.post(() -> l.onError(chatId, message));
+    }
+
     private void notifyChatsChanged() {
         ChatsListener l = chatsListener;
         if (l != null) main.post(l::onChatsChanged);
@@ -243,13 +280,14 @@ public class BridgeService extends Service {
      * Сообщение с экрана чата на телефоне: сохранить в хранилище (уже сделано
      * отправителем), отправить в ИИ с контекстом и уведомить часы.
      */
-    public static void sendChatQuery(Context ctx, String text, String chatId) {
+    /** Фото прилагается к запросу: imgPath — файл в filesDir/images или null. */
+    public static void sendChatQuery(Context ctx, String text, String chatId, String imgPath, long ts) {
         BridgeService s = sInstance;
         if (s == null) return;
         JSONArray history = PhoneChats.history(ctx, chatId);
         // на часы ничего не высылаем: чаты с телефона появляются там только
         // по кнопке обновления (sync-request)
-        s.handleQuery(text, history, chatId);
+        s.handleQuery(text, imgPath, ts, history, chatId);
     }
 
     /** Часы запросили синхронизацию: выгружаем все чаты по одному с паузами. */
@@ -262,6 +300,12 @@ public class BridgeService extends Service {
             main.postDelayed(() -> {
                 if (currentNode != null) sendChatUpdate(c);
             }, delay);
+            delay += 400;
+        }
+        // удаления, случившиеся пока часы были закрыты: аддитивный синк сам
+        // лишний чат не уберёт — шлём tombstones тем же потоком
+        for (final String id : PhoneChats.deletedIds(this)) {
+            main.postDelayed(() -> sendChatDeleted(id), delay);
             delay += 400;
         }
         log("Часы запросили синхронизацию — отправляю чаты: " + chats.length());
@@ -580,6 +624,7 @@ public class BridgeService extends Service {
                     .addOnSuccessListener(aVoid -> main.post(() -> {
                         log("Слушаю сообщения с часов");
                         drainOutbox();
+                        sendDeletionsToWatch();
                         requestSyncFromWatch();
                     }))
                     .addOnFailureListener(e -> main.post(() -> {
@@ -588,6 +633,7 @@ public class BridgeService extends Service {
                             // слушатель и так стоит — это не ошибка
                             log("Слушатель уже зарегистрирован — продолжаю");
                             drainOutbox();
+                            sendDeletionsToWatch();
                             requestSyncFromWatch();
                             return;
                         }
@@ -631,7 +677,8 @@ public class BridgeService extends Service {
             if (!"query".equals(obj.optString("type"))) return;
             String text = obj.optString("text", "");
             if (text.isEmpty()) return;
-            handleQuery(text, obj.optJSONArray("history"), obj.optString("chatId", ""));
+            handleQuery(text, null, obj.optLong("ts", 0),
+                    obj.optJSONArray("history"), obj.optString("chatId", ""));
         } catch (Exception e) {
             log("Бад формат: " + raw);
         }
@@ -639,26 +686,127 @@ public class BridgeService extends Service {
 
     // ----- обработка запроса (всё в main-потоке) -----
 
-    private void handleQuery(String text, JSONArray history, String chatId) {
-        for (Pending p : queue) {
-            if (p.text.equals(text)) return; // уже ждёт интернета
+    private void handleQuery(String text, String imgPath, long ts, JSONArray history, String chatId) {
+        Pending p = new Pending(text, imgPath, ts, history, chatId);
+        for (Pending q : queue) {
+            if (q.key().equals(p.key())) return; // уже ждёт интернета
         }
-        if (!inFlight.add(text)) return; // уже в работе (часы могли продублировать)
-        process(new Pending(text, history, chatId));
+        if (!inFlight.add(p.key())) return; // уже в работе (часы могли продублировать)
+        maybeGenerateTitle(p.chatId, p.text);
+        process(p);
+    }
+
+    /**
+     * Название чата придумывает ИИ: крошечный запрос (max_tokens 30) параллельно
+     * с основным. Он невидим: в чат не пишется ни на телефоне, ни на часах.
+     * Триггер — сообщение в чат, у которого ещё автоназвание (из вопроса):
+     * так получают названия и новые, и старые чаты. Одна попытка раз в 10 минут;
+     * не получилось — остаётся автоназвание, часы в списке показывают «Чат».
+     */
+    private void maybeGenerateTitle(String chatId, String firstText) {
+        if (chatId == null || chatId.isEmpty()) return;
+        SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
+        long lastTry = prefs.getLong("titled_" + chatId, 0);
+        if (System.currentTimeMillis() - lastTry < 10 * 60 * 1000L) return;
+        JSONObject chat = PhoneChats.find(PhoneChats.load(this), chatId);
+        if (chat == null) return;
+        JSONArray msgs = chat.optJSONArray("messages");
+        if (msgs == null || msgs.length() == 0) return;
+        JSONObject firstMsg = msgs.optJSONObject(0);
+        String first = firstMsg == null ? "" : firstMsg.optString("text", "");
+        // фото без подписи смысла для названия не несёт
+        if (first.isEmpty() || first.equals("Фото")) return;
+        // название уже придумано, если не совпадает с автоназванием из вопроса
+        String title = chat.optString("title", "");
+        if (title.isEmpty()) return;
+        boolean auto = title.equals(first)
+                || (title.endsWith("...")
+                    && first.startsWith(title.substring(0, title.length() - 3)));
+        if (!auto) return;
+        prefs.edit().putLong("titled_" + chatId, System.currentTimeMillis()).apply();
+        // название придумывается по первому сообщению чата — это его тема
+        final String seed = first;
+        new Thread(() -> generateTitle(chatId, seed), "ai-title").start();
+    }
+
+    private void generateTitle(String chatId, String seed) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("model", model());
+            body.put("max_tokens", 30);
+            body.put("temperature", 0.4);
+            JSONArray messages = new JSONArray();
+            messages.put(new JSONObject().put("role", "system").put("content",
+                    "Придумай очень короткое название для чата по первому сообщению "
+                            + "пользователя: 2-5 слов по сути темы, до 24 символов. Без кавычек, "
+                            + "без точки в конце, без эмодзи, обычный текст. Ответь только названием."));
+            messages.put(new JSONObject().put("role", "user").put("content",
+                    seed.length() > 300 ? seed.substring(0, 300) : seed));
+            body.put("messages", messages);
+            HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl()).openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey());
+            conn.setDoOutput(true);
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int code = conn.getResponseCode();
+            String resp = readAll(code < 400 ? conn.getInputStream() : conn.getErrorStream());
+            if (code >= 400) {
+                log("Название чата не придумалось: HTTP " + code);
+                return;
+            }
+            String title = clean(new JSONObject(resp)
+                    .getJSONArray("choices").getJSONObject(0)
+                    .getJSONObject("message").getString("content"));
+            title = title.replace("\n", " ").trim();
+            if (title.length() > 24) title = title.substring(0, 24).trim();
+            if (title.isEmpty()) return;
+            final String t = title;
+            log("Название чата: " + t);
+            main.post(() -> {
+                if (PhoneChats.renameChat(this, chatId, t, this::notifyChatsChanged)) {
+                    sendTitleToWatch(chatId, t);
+                }
+            });
+        } catch (Throwable e) {
+            log("Не удалось придумать название чата: " + e);
+        }
+    }
+
+    /** Новое название чата на часы: часы заменяют им автоназвание из вопроса. */
+    private void sendTitleToWatch(String chatId, String title) {
+        if (currentNode == null) return;
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("type", "chat-title");
+            obj.put("chatId", chatId);
+            obj.put("title", title);
+            Wearable.getMessageApi(this).sendMessage(currentNode,
+                    obj.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable e) {
+            // название приедет на часы вместе с чатом по кнопке обновления
+            log("Не удалось отправить название чата: " + e);
+        }
     }
 
     private void process(Pending p) {
         if (apiKey().isEmpty()) {
             log("API-ключ не введён — открой приложение и введи ключ в настройках");
             sendToWatch("error", "Нет API-ключа. Открой приложение на телефоне и введи его в настройках");
-            inFlight.remove(p.text);
+            notifyPhoneError(p.chatId, "Нет API-ключа — введи его в настройках телефона");
+            inFlight.remove(p.key());
             return;
         }
         if (!isInternetAvailable()) {
             if (p.retries >= MAX_NET_RETRIES) {
                 log("Интернета нет слишком долго, запрос отменён: " + p.text);
                 sendToWatch("error", "На телефоне нет интернета");
-                inFlight.remove(p.text);
+                notifyPhoneError(p.chatId, "На телефоне нет интернета");
+                inFlight.remove(p.key());
                 return;
             }
             p.retries++;
@@ -680,6 +828,11 @@ public class BridgeService extends Service {
                 wl.acquire(120000L);
             }
 
+            // файл фото мог не сохраниться — тогда запрос уходит как текстовый
+            boolean withImg = p.imgPath != null && new File(p.imgPath).exists();
+            if (withImg) {
+                log("Запрос с фото: " + new File(p.imgPath).length() / 1024 + " КБ");
+            }
             JSONObject body = new JSONObject();
             body.put("model", model());
             body.put("max_tokens", 2000);
@@ -690,7 +843,16 @@ public class BridgeService extends Service {
             // каждое подрезаем, максимум 20 штук, чтобы запрос не разбухал
             final int MAX_CTX = 20;
             final int MAX_CTX_LEN = 2000;
+            // фото из контекста прикладываем только к последним HISTORY_IMGS
+            // сообщениям с фото — остальные идут текстом
+            final int HISTORY_IMGS = 2;
             int from = Math.max(0, p.history.length() - MAX_CTX);
+            int imgTotal = 0;
+            for (int i = from; i < p.history.length(); i++) {
+                JSONObject m = p.history.optJSONObject(i);
+                if (m != null && !m.optString("img", "").isEmpty()) imgTotal++;
+            }
+            int imgSeen = 0;
             for (int i = from; i < p.history.length(); i++) {
                 JSONObject m = p.history.optJSONObject(i);
                 if (m == null) continue;
@@ -698,30 +860,70 @@ public class BridgeService extends Service {
                 if (!role.equals("user") && !role.equals("assistant")) continue;
                 String content = m.optString("text", "");
                 if (content.isEmpty()) continue;
+                // текущее сообщение отправитель уже дописал в историю — не дублируем
+                if (i == p.history.length() - 1 && role.equals("user") && content.equals(p.text)) {
+                    continue;
+                }
                 if (content.length() > MAX_CTX_LEN) content = content.substring(0, MAX_CTX_LEN);
+                boolean hasImg = !m.optString("img", "").isEmpty();
+                boolean attachImg = hasImg && imgTotal - imgSeen <= HISTORY_IMGS;
+                if (hasImg) imgSeen++;
+                // к недавним фото прикладываем сами изображения (vision-формат),
+                // чтобы можно было задавать вопросы по уже отправленным фото
+                if (attachImg && role.equals("user")) {
+                    JSONArray parts = imageParts(content, m.optString("img"));
+                    if (parts != null) {
+                        messages.put(new JSONObject().put("role", role).put("content", parts));
+                        continue;
+                    }
+                }
                 messages.put(new JSONObject().put("role", role).put("content", content));
             }
-            messages.put(new JSONObject().put("role", "user").put("content", p.text));
+            // само сообщение: с фото — массивом частей (текст + image_url data URI)
+            JSONArray parts = withImg ? imageParts(p.text, p.imgPath) : null;
+            if (parts != null) {
+                messages.put(new JSONObject().put("role", "user").put("content", parts));
+            } else {
+                messages.put(new JSONObject().put("role", "user").put("content", p.text));
+            }
             body.put("messages", messages);
 
-            HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl()).openConnection();
-            conn.setRequestMethod("POST");
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(60000);
-            conn.setRequestProperty("Content-Type", "application/json");
-            conn.setRequestProperty("Authorization", "Bearer " + apiKey());
-            conn.setDoOutput(true);
-            try (OutputStream os = conn.getOutputStream()) {
-                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            // 429/5xx — разовый повтор через 3 секунды: часть ошибок сервиса
+            // случайна, один повтор спасает от ложной ошибки на обоих экранах
+            int code = 0;
+            String resp = "";
+            for (int attempt = 0; ; attempt++) {
+                HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl()).openConnection();
+                conn.setRequestMethod("POST");
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(60000);
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setRequestProperty("Authorization", "Bearer " + apiKey());
+                conn.setDoOutput(true);
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                code = conn.getResponseCode();
+                resp = readAll(code < 400 ? conn.getInputStream() : conn.getErrorStream());
+                if ((code == 429 || code >= 500) && attempt == 0) {
+                    log("HTTP " + code + " — повторяю запрос через 3 сек");
+                    try {
+                        Thread.sleep(3000);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                    continue;
+                }
+                break;
             }
-
-            int code = conn.getResponseCode();
-            String resp = readAll(code < 400 ? conn.getInputStream() : conn.getErrorStream());
             if (code >= 400) {
-                log("Groq HTTP " + code + ": " + shorten(resp));
+                final int fcode = code;
+                final String fresp = resp;
+                log("HTTP " + fcode + ": " + shorten(fresp));
                 main.post(() -> {
-                    sendToWatch("error", httpHint(code));
-                    inFlight.remove(p.text);
+                    sendToWatch("error", httpHint(fcode));
+                    notifyPhoneError(p.chatId, httpHint(fcode) + " (код " + fcode + ")");
+                    inFlight.remove(p.key());
                 });
                 return;
             }
@@ -731,13 +933,15 @@ public class BridgeService extends Service {
                     .getJSONObject("message").getString("content"));
             log("ИИ ← " + answer);
             main.post(() -> {
-                sendAnswer(p.chatId, answer);
-                inFlight.remove(p.text);
+                // один ts и в хранилище, и в answer на часы: дедуп при синке
+                long answerTs = System.currentTimeMillis();
+                sendAnswer(p.chatId, answer, answerTs);
+                inFlight.remove(p.key());
                 // ответ попадает в хранилище телефона; на часы идёт только
                 // сам ответ — часы дописывают его в свой чат, если запрос
                 // был с часов, иначе чат появляется там по кнопке обновления
                 if (!p.chatId.isEmpty()) {
-                    PhoneChats.appendMessage(this, p.chatId, "assistant", answer);
+                    PhoneChats.appendMessage(this, p.chatId, "assistant", answer, null, answerTs);
                     notifyChatsChanged();
                 }
             });
@@ -747,7 +951,8 @@ public class BridgeService extends Service {
             main.post(() -> {
                 if (net) {
                     sendToWatch("error", "Нет ответа от ИИ");
-                    inFlight.remove(p.text);
+                    notifyPhoneError(p.chatId, "Нет ответа от ИИ");
+                    inFlight.remove(p.key());
                 } else {
                     process(p); // сеть пропала — вернём в очередь
                 }
@@ -757,11 +962,34 @@ public class BridgeService extends Service {
         }
     }
 
-    /** Подсказка на часы в зависимости от кода ответа сервиса ИИ. */
-    private static String httpHint(int code) {
+    /**
+     * Части сообщения с фото (OpenAI-совместимый vision): текст + image_url
+     * с base64 data URI — так принимают Gemini и другие OpenAI-совместимые API.
+     * null — фото не удалось прочитать.
+     */
+    private static JSONArray imageParts(String text, String imgPath) {
+        try {
+            String b64 = ChatImages.base64(imgPath);
+            if (b64 == null) return null;
+            JSONArray parts = new JSONArray();
+            parts.put(new JSONObject().put("type", "text").put("text", text));
+            parts.put(new JSONObject().put("type", "image_url")
+                    .put("image_url", new JSONObject()
+                            .put("url", "data:image/jpeg;base64," + b64)));
+            return parts;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** Подсказка в зависимости от кода ответа сервиса ИИ (для часов и настроек). */
+    static String httpHint(int code) {
         switch (code) {
             case 401:
                 return "Неверный API-ключ. Открой приложение на телефоне и проверь его в настройках";
+            case 400:
+                // чаще всего фото уходит в модель, которая не принимает изображения
+                return "Запрос не принят. Если это было фото — модель, возможно, его не принимает. Проверь модель в настройках";
             case 429:
                 return "Сервис ИИ перегружен. Подожди немного и попробуй снова";
             case 402:
@@ -877,8 +1105,8 @@ public class BridgeService extends Service {
         }
     }
 
-    /** Ответ ИИ на часы: с chatId, чтобы часы положили его в свой чат. */
-    private void sendAnswer(String chatId, String text) {
+    /** Ответ ИИ на часы: с chatId и ts (время создания ответа) для дедупа при синке. */
+    private void sendAnswer(String chatId, String text, long ts) {
         if (currentNode == null) {
             stash("answer", text);
             return;
@@ -887,6 +1115,7 @@ public class BridgeService extends Service {
             JSONObject reply = new JSONObject();
             reply.put("type", "answer");
             reply.put("text", text);
+            reply.put("ts", ts);
             if (chatId != null && !chatId.isEmpty()) reply.put("chatId", chatId);
             byte[] bytes = reply.toString().getBytes(StandardCharsets.UTF_8);
             Wearable.getMessageApi(this).sendMessage(currentNode, bytes)
@@ -929,6 +1158,29 @@ public class BridgeService extends Service {
         }
     }
 
+    /** Сообщить часам, что чат удалён на телефоне — часы уберут его и у себя. */
+    public static void sendChatDeleted(String id) {
+        BridgeService s = sInstance;
+        if (s == null || id == null || id.isEmpty() || s.currentNode == null) return;
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("type", "chat-delete");
+            obj.put("id", id);
+            Wearable.getMessageApi(s).sendMessage(s.currentNode,
+                    obj.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable e) {
+            // часы не на связи — удаление дойдёт при подключении или по синку
+            s.log("Не удалось сообщить об удалении чата: " + e);
+        }
+    }
+
+    /** Все известные удаления на часы: при подключении моста, пока часы закрылись. */
+    private void sendDeletionsToWatch() {
+        for (final String id : PhoneChats.deletedIds(this)) {
+            sendChatDeleted(id);
+        }
+    }
+
     // ----- уведомление и лог -----
 
     private void createChannel() {
@@ -954,7 +1206,8 @@ public class BridgeService extends Service {
     }
 
     private static String clean(String s) {
-        s = s.replaceAll("[*_`#>|~]", "");
+        // вертикальную черту не вырезаем: она нужна в формулах (R1|R2, |x|)
+        s = s.replaceAll("[*_`#>~]", "");
         s = s.replace("\r", "");
         // пробелы схлопываем, но переносы строк сохраняем — решение по действиям многострочное
         s = s.replaceAll("[ \\t]+", " ");

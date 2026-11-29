@@ -8,8 +8,8 @@
       </list-item>
 
       <list-item class="item display-item" type="display" style="height: {{ displayH + 18 }}px">
-        <div class="display-box" style="height: {{ displayH }}px">
-          <text class="display">{{ input }}</text>
+        <div class="display-box" id="displaybox" style="height: {{ displayH }}px">
+          <text class="display">{{ displayText }}</text>
         </div>
       </list-item>
 
@@ -98,12 +98,35 @@ export default {
     layoutLabel: "ru"
   },
 
+  // ширина строки набранного текста: точная — из rect; если getBoundingClientRect
+  // в Vela нет — константа экрана Mi Band 10 (192px минус паддинги 12+12 у
+  // строки списка и 12+12 у окна); 0.96 — запас на расхождение шрифта canvas
+  usableW() {
+    if (!this._boxW) {
+      try {
+        const r = this.$element("displaybox").getBoundingClientRect()
+        const w = r ? (r.width || (r.right - r.left)) : 0
+        if (w > 40) this._boxW = w
+      } catch (e) {}
+    }
+    const box = this._boxW > 40 ? this._boxW : 168
+    return box * 0.96 - 24
+  },
+
   computed: {
-    // высота окна ввода: растёт по мере набора (~16 символов в строке при 16px,
-    // строка ~21px)
+    // высота окна ввода: по числу строк из нашей раскладки (wrapLines в
+    // app.ux) — переносы рисуем сами, поэтому высота всегда совпадает
     displayH() {
-      const lines = Math.max(1, Math.ceil(this.input.length / 16))
-      return Math.max(76, lines * 21 + 20)
+      const lines = this.$app.$def.wrapLines(this._probeCtx, this.input, this.usableW(), 16)
+      return Math.max(76, lines.length * 21 + 20)
+    },
+
+    // набранный текст с расставленными переносами: длинные слова рвутся
+    // по буквам, ШЩМ и единички занимают ровно столько места, сколько нужно
+    displayText() {
+      return this.$app.$def
+        .wrapLines(this._probeCtx, this.input, this.usableW(), 16)
+        .join("\n")
     }
   },
 
@@ -128,10 +151,13 @@ export default {
         const missing = width("\ue000")
         const del = width("⌫")
         if (del > 0 && del !== missing) this.backspaceIcon = "⌫"
+        // этот же контекст меряет ширину набранного текста для высоты окна
+        this._probeCtx = ctx
       }
     } catch (e) {
       // измерить не удалось — остаётся ←
     }
+    this._boxW = 0
   },
 
   // текущая сетка групп по раскладке
@@ -205,18 +231,38 @@ export default {
 
   onSend() {
     if (!this.input) {
-      // пустая отправка — просто открыть текущий чат, если он уже есть
-      if (this.chatId) router.push({ uri: "/pages/detail", params: { chatId: this.chatId } })
+      const app = this.$app.$def
+      // пустая отправка — открыть текущий чат. После возврата из чата chatId
+      // у клавиатуры пустой (Vela возвращает исходные параметры) — открываем
+      // lastChatId. Если только что нажали «+» (composeNew) — последним чатом
+      // не считаем: нового чата ещё нет
+      const target = this.chatId || (app.composeNew ? "" : app.lastChatId)
+      if (target) {
+        app.lastChatId = target
+        router.push({ uri: "/pages/detail", params: { chatId: target } })
+      }
       return
     }
     const query = this.input
+    this.input = "" // сообщение ушло — окно ввода очищаем
     const app = this.$app.$def
     app.lastAnswer = null
+    // ts (время создания) путешествует с сообщением через синк и повторы:
+    // по нему дедуп на телефоне отличает новое сообщение от повторной отправки
+    const ts = Date.now()
+
+    // chatId пуст в двух случаях: сознательно новый чат (кнопка «+» ставит
+    // composeNew) и возврат с экрана чата на клавиатуру — Vela при возврате
+    // отдаёт клавиатуре исходные параметры. Второй случай продолжает
+    // последний чат, иначе каждое сообщение плодило бы новый чат
+    let targetId = this.chatId
+    if (!targetId && !app.composeNew) targetId = app.lastChatId
+    app.composeNew = false
 
     app.loadChats(chats => {
       let chat = null
       for (let i = 0; i < chats.length; i++) {
-        if (chats[i].id === this.chatId) chat = chats.splice(i, 1)[0]
+        if (chats[i].id === targetId) chat = chats.splice(i, 1)[0]
       }
       if (!chat) {
         // максимум 10 чатов — самый старый уходит
@@ -224,15 +270,17 @@ export default {
         chat = { id: String(Date.now()), title: "", messages: [] }
       }
       this.chatId = chat.id
+      app.lastChatId = chat.id
       if (!chat.title) chat.title = query.length > 24 ? query.slice(0, 24) + "..." : query
-      chat.messages.push({ role: "user", text: query })
+      chat.messages.push({ role: "user", text: query, ts })
       chats.push(chat) // в конец — свежий чат сверху списка
       app.saveChats(chats)
 
       // контекст: последние 10 сообщений, каждое подрезаем — это пойдёт в API
       const history = chat.messages.slice(-10).map(m => ({
         role: m.role,
-        text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text
+        text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text,
+        ts: m.ts
       }))
       // телефон ведёт своё хранилище чатов — шлём ему состояние этого чата
       const slim = {
@@ -240,14 +288,15 @@ export default {
         title: chat.title,
         messages: chat.messages.slice(-10).map(m => ({
           role: m.role,
-          text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text
+          text: m.text.length > 2000 ? m.text.slice(0, 2000) : m.text,
+          ts: m.ts
         }))
       }
       app.conn.send({
         data: { type: "chat-update", chat: slim },
         fail: () => {}
       })
-      app.sendQuery({ type: "query", text: query, history, chatId: this.chatId })
+      app.sendQuery({ type: "query", text: query, ts, history, chatId: this.chatId })
       router.push({ uri: "/pages/detail", params: { chatId: this.chatId } })
     })
   }
@@ -289,7 +338,7 @@ export default {
   justify-content: center;
   align-items: center;
   border-radius: 27px;
-  background-color: #d97757;
+  background-color: #ba664a;
 }
 
 .tool-icon {
@@ -322,6 +371,7 @@ export default {
 .display {
   width: 100%;
   font-size: 16px;
+  line-height: 21px;
   color: #f0eee6;
   text-align: left;
 }

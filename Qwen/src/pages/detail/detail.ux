@@ -11,6 +11,9 @@
         <text class="pending">{{ pending }}</text>
       </list-item>
     </list>
+
+    <!-- скрытый холст: им меряется ширина букв для высоты сообщений -->
+    <canvas id="fontprobe" class="fontprobe"></canvas>
   </div>
 </template>
 
@@ -38,6 +41,22 @@ export default {
 
   onInit() {
     this.openedAt = Date.now()
+  },
+
+  onReady() {
+    // контекст и ширина ленты сообщений: высота сообщений считается
+    // по реальному числу строк (ширина букв меряется canvas-ом)
+    try {
+      const ctx = this.$element("fontprobe").getContext("2d")
+      if (ctx && typeof ctx.measureText === "function") this._probeCtx = ctx
+    } catch (e) {
+      this._probeCtx = null
+    }
+    try {
+      const r = this.$element("chatlist").getBoundingClientRect()
+      const w = r ? (r.width || (r.right - r.left)) : 0
+      if (w > 40) this._listW = w
+    } catch (e) {}
   },
 
   onShow() {
@@ -72,16 +91,31 @@ export default {
       for (let i = 0; i < chats.length; i++) {
         if (chats[i].id === this.chatId) {
           this.chat = chats[i]
-          this.items = chats[i].messages.map(m => ({
-            role: m.role,
-            text: m.text,
-            h: msgHeight(m.text)
-          }))
+          this.items = chats[i].messages.map(m => this.item(m.role, m.text))
           this.scrollToEnd()
           return
         }
       }
     })
+  },
+
+  // ширина строки сообщения: rect ленты, иначе константа экрана
+  // Mi Band 10 (192px минус паддинги страницы 14+14)
+  msgUsable() {
+    const list = this._listW > 40 ? this._listW : 164
+    return list * 0.96
+  },
+
+  // элемент ленты: текст с нашими переносами + высота по числу строк.
+  // Vela text длинные слова не рвёт, поэтому переносы расставляем сами
+  // (wrapLines в app.ux) — тогда высота всегда совпадает с отрисовкой
+  item(role, text) {
+    const lines = this.$app.$def.wrapLines(this._probeCtx, text, this.msgUsable(), 19)
+    return {
+      role,
+      text: lines.join("\n"),
+      h: lines.length * 25 + 8
+    }
   },
 
   scrollToEnd() {
@@ -114,50 +148,58 @@ export default {
         return
       }
     }
-    // телефон мог быть выключен или потерять связь — повторяем запрос
+    // телефон мог быть выключен или потерять связь — повторяем запрос.
+    // Повторять можно только если последнее сообщение — вопрос пользователя:
+    // иначе при повторном открытии уже отвеченного чата его ответ улетал бы
+    // как новый вопрос, и ИИ отвечал ещё раз
     if (!this.done && this.tries < RESEND_AT.length && Date.now() - this.openedAt >= RESEND_AT[this.tries]) {
+      const last = this.chat && this.chat.messages.length
+        ? this.chat.messages[this.chat.messages.length - 1]
+        : null
+      if (!last || last.role !== "user") {
+        this.done = true
+        this.pending = ""
+        this.stopTimer()
+        return
+      }
       this.tries++
       this.pending = "Нет связи, повторяю..."
       const app = this.$app.$def
-      if (this.chat) {
-        const history = this.chat.messages
-          .slice(-CTX_MSGS)
-          .map(m => ({
-            role: m.role,
-            text: m.text.length > CTX_LEN ? m.text.slice(0, CTX_LEN) : m.text
-          }))
-        app.sendQuery({
-          type: "query",
-          text: this.chat.messages[this.chat.messages.length - 1].text,
-          history,
-          chatId: this.chatId
-        })
-      }
+      const history = this.chat.messages
+        .slice(-CTX_MSGS)
+        .map(m => ({
+          role: m.role,
+          text: m.text.length > CTX_LEN ? m.text.slice(0, CTX_LEN) : m.text,
+          ts: m.ts
+        }))
+      // тот же ts, что у исходного вопроса: телефон не примет повтор за новый запрос
+      app.sendQuery({
+        type: "query",
+        text: last.text,
+        ts: last.ts,
+        history,
+        chatId: this.chatId
+      })
     }
   },
 
   appendAssistant(text) {
     // в хранилище ответ дописывает app.ux (для запросов с часов) — здесь
-    // только показываем; ответы на вопросы с телефона хранилище не трогают
+    // только показываем; ответы на вопросы с телефона хранилище не трогают.
+    // Сравнение по нашей раскладке: элементы ленты хранят текст с переносами
+    const it = this.item("assistant", text)
     const last = this.items[this.items.length - 1]
-    if (last && last.role === "assistant" && last.text === text) {
+    if (last && last.role === "assistant" && last.text === it.text) {
       this.pending = ""
       return
     }
-    this.items.push({ role: "assistant", text, h: msgHeight(text) })
+    this.items.push(it)
     this.scrollToEnd()
   },
 
   goBack() {
     router.back()
   }
-}
-
-// высота сообщения в list-item: Vela схлопывает элементы без явной высоты.
-// ~11 символов в строке при 19px на ширине часового экрана, строка 25px
-function msgHeight(text) {
-  const lines = Math.max(1, Math.ceil(text.length / 11))
-  return lines * 25 + 8
 }
 </script>
 
@@ -179,7 +221,7 @@ function msgHeight(text) {
   width: 100%;
   font-size: 24px;
   font-weight: bold;
-  color: #d97757;
+  color: #ba664a;
   text-align: center;
 }
 
@@ -198,14 +240,16 @@ function msgHeight(text) {
 .msg-user {
   width: 100%;
   font-size: 19px;
+  line-height: 25px;
   font-weight: bold;
-  color: #d97757;
+  color: #ba664a;
   text-align: left;
 }
 
 .msg-ai {
   width: 100%;
   font-size: 19px;
+  line-height: 25px;
   color: #f0eee6;
   text-align: left;
 }
@@ -220,5 +264,10 @@ function msgHeight(text) {
   font-size: 15px;
   color: #8a857b;
   text-align: center;
+}
+
+.fontprobe {
+  width: 2px;
+  height: 2px;
 }
 </style>

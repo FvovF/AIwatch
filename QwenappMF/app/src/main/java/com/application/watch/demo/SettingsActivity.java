@@ -1,6 +1,7 @@
 package com.application.watch.demo;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.widget.Button;
@@ -17,7 +18,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Страница настроек: адрес API (Base URL), модель и ключ нейросети.
+ * Страница настроек: адрес API (Base URL), модель, ключ нейросети и выбор
+ * моста к часам (Mi Fitness или Notify For Xiaomi — "bridge_app").
  * Поля при открытии заполнены сохранёнными значениями, а если их ещё нет —
  * тем, что зашито в коде. Всё хранится в SharedPreferences ("bridge"),
  * BridgeService читает значения при каждом запросе, поэтому изменение
@@ -41,6 +43,25 @@ public class SettingsActivity extends Activity {
             urlView.setText(prefs.getString("base_url", BridgeService.DEFAULT_API_URL));
             modelView.setText(prefs.getString("model", BridgeService.DEFAULT_MODEL));
             keyView.setText(prefs.getString("api_key", ""));
+            final Button bridgeBtn = findViewById(R.id.btn_bridge);
+            updateBridgeLabel(bridgeBtn);
+            bridgeBtn.setOnClickListener(v -> {
+                final String[] names = {"Mi Fitness", "Notify For Xiaomi"};
+                final String[] values = {"mf", "notify"};
+                int current = "notify".equals(prefs.getString("bridge_app", "mf")) ? 1 : 0;
+                new AlertDialog.Builder(this)
+                        .setTitle("Мост к часам")
+                        .setSingleChoiceItems(names, current, (d, which) -> {
+                            prefs.edit().putString("bridge_app", values[which]).apply();
+                            updateBridgeLabel(bridgeBtn);
+                            Toast.makeText(this, "Мост: " + names[which]
+                                    + " — переподключаюсь", Toast.LENGTH_SHORT).show();
+                            BridgeService.onBridgeSettingChanged(this);
+                            d.dismiss();
+                        })
+                        .setNegativeButton("Отмена", null)
+                        .show();
+            });
             findViewById(R.id.btn_test).setOnClickListener(v -> testConnection());
             findViewById(R.id.save_settings).setOnClickListener(v -> {
                 String url = urlView.getText().toString().trim();
@@ -116,6 +137,12 @@ public class SettingsActivity extends Activity {
 
     private EditText urlView() {
         return findViewById(R.id.base_url);
+    }
+
+    private void updateBridgeLabel(Button b) {
+        boolean notify = "notify".equals(getSharedPreferences("bridge", MODE_PRIVATE)
+                .getString("bridge_app", "mf"));
+        b.setText("Мост: " + (notify ? "Notify For Xiaomi" : "Mi Fitness"));
     }
 
     private EditText modelView() {

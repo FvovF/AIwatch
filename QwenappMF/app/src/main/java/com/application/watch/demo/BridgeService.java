@@ -88,8 +88,21 @@ public class BridgeService extends Service {
     private static final String ALERT_CHANNEL_ID = "alerts";
     private static final int ALERT_BT_ID = 2;
     private static final int ALERT_NOTIFY_ID = 3;
-    /** Пакеты, которыми работает мост к часам (Mi Fitness / Xiaomi Wearable). */
-    private static final String[] BRIDGE_PKGS = {"com.mi.health", "com.xiaomi.wearable"};
+    /** Какой мост выбран в настройках ("bridge_app"): mf (по умолчанию) или notify. */
+    private static boolean notifyBridge(Context ctx) {
+        return "notify".equals(ctx.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                .getString("bridge_app", "mf"));
+    }
+
+    private static String[] bridgePkgs(Context ctx) {
+        return notifyBridge(ctx)
+                ? new String[]{"com.mc.xiaomi1", "com.mc.xiaomi1.huawei"}
+                : new String[]{"com.mi.health", "com.xiaomi.wearable"};
+    }
+
+    private static String bridgeName(Context ctx) {
+        return notifyBridge(ctx) ? "Notify For Xiaomi" : "Mi Fitness";
+    }
     /** Чтобы уведомления не заваливали шторку — не чаще раза в 10 минут. */
     private static final long ALERT_COOLDOWN_MS = 10 * 60 * 1000L;
     private static final Map<String, Long> alertTimes = new HashMap<>();
@@ -130,6 +143,7 @@ public class BridgeService extends Service {
     private ConnectivityManager.NetworkCallback netCallback;
     private int emptyPolls = 0;
     private Runnable relisten;
+    private String lastSdkInfo = "";
     /** Сколько ждём «оживления» пустого id, прежде чем перезапускать сервис Mi Fitness. */
     private static final long PLACEHOLDER_TIMEOUT_MS = 60000L;
     /** Максимум перезапусков соединения за жизнь сервиса. */
@@ -266,6 +280,16 @@ public class BridgeService extends Service {
         errorListener = l;
     }
 
+    /** Смена моста в настройках: SDK перепривязывается к выбранному приложению. */
+    public static void onBridgeSettingChanged(Context ctx) {
+        BridgeService s = sInstance;
+        if (s == null) return;
+        s.main.post(() -> {
+            s.currentNode = null;
+            s.rebindClient();
+        });
+    }
+
     /** Ошибка запроса — показать в чате телефона (в хранилище не пишется). */
     private void notifyPhoneError(String chatId, String message) {
         ErrorListener l = errorListener;
@@ -347,6 +371,17 @@ public class BridgeService extends Service {
     private final Runnable pollNodes = new Runnable() {
         @Override
         public void run() {
+            // диагностика выбора моста: в журнал только при изменении
+            try {
+                com.xiaomi.xms.wearable.d sdk = com.xiaomi.xms.wearable.d.b;
+                String info = sdk == null ? "мост SDK: не создан"
+                        : "мост SDK: пакет=" + sdk.chosenPkg + ", привязка=" + sdk.bindOk;
+                if (!info.equals(lastSdkInfo)) {
+                    lastSdkInfo = info;
+                    log(info);
+                }
+            } catch (Throwable ignored) {
+            }
             // Throwable, а не Exception: без запущенного Mi Fitness
             // SDK может бросить что угодно прямо в этот поток — падать нельзя
             try {
@@ -354,10 +389,13 @@ public class BridgeService extends Service {
                         .addOnSuccessListener(nodes -> main.post(() -> onNodes(nodes)))
                         .addOnFailureListener(e -> main.post(() -> {
                             setStatus("Нет связи с сервисом часов");
+                            log("getConnectedNodes отказ: " + e);
                             diagnoseWatchLink();
                             pollLater();
                         }));
             } catch (Throwable e) {
+                // исключение опроса — в журнал: по нему видна точная причина
+                log("Ошибка опроса часов: " + e);
                 setStatus("Сервис часов не отвечает");
                 diagnoseWatchLink();
                 pollLater();
@@ -399,15 +437,17 @@ public class BridgeService extends Service {
             return;
         }
         if (!isBridgeInstalled()) {
-            setStatus("Mi Fitness не установлен");
-            showAlert(ALERT_NOTIFY_ID, "Mi Fitness не найден",
-                    "Установите Mi Fitness — он связывает телефон с часами",
+            String name = bridgeName(this);
+            setStatus(name + " не установлен");
+            showAlert(ALERT_NOTIFY_ID, name + " не найден",
+                    "Установите " + name + " — он связывает телефон с часами",
                     pendingFor(new Intent(this, MainActivity.class)));
             return;
         }
-        setStatus("Часы не подключены. Откройте Mi Fitness и подключите часы");
+        String name = bridgeName(this);
+        setStatus("Часы не подключены. Откройте " + name + " и подключите часы");
         showAlert(ALERT_NOTIFY_ID, "Часы не подключены",
-                "Откройте Mi Fitness и подключите часы. "
+                "Откройте " + name + " и подключите часы. "
                         + "Если не помогает — проверьте, что Bluetooth включён",
                 pendingFor(openBridgeIntent()));
     }
@@ -425,7 +465,7 @@ public class BridgeService extends Service {
     private boolean isBridgeInstalled() {
         try {
             PackageManager pm = getPackageManager();
-            for (String pkg : BRIDGE_PKGS) {
+            for (String pkg : bridgePkgs(this)) {
                 try {
                     pm.getPackageInfo(pkg, 0);
                     return true;
@@ -449,7 +489,7 @@ public class BridgeService extends Service {
 
     private Intent openBridgeIntent() {
         try {
-            Intent i = getPackageManager().getLaunchIntentForPackage(BRIDGE_PKGS[0]);
+            Intent i = getPackageManager().getLaunchIntentForPackage(bridgePkgs(this)[0]);
             if (i != null) return i;
         } catch (Throwable ignored) {
         }
@@ -619,28 +659,46 @@ public class BridgeService extends Service {
 
     private void registerListener(String node, OnMessageReceivedListener listener) {
         if (node == null || !node.equals(currentNode)) return; // часы отключились/сменились
+        // Notify авторизацию не поддерживает: его Task зависает навсегда,
+        // поэтому подписываемся сразу. Mi Fitness требует явного разрешения
+        // (DEVICE_MANAGER) — запрашиваем, но не ждём дольше 2 секунд
+        String chosen = "";
         try {
-            // Mi Fitness требует явного разрешения на работу с часами
-            // (Notify пропускал без него): запрашиваем DEVICE_MANAGER,
-            // уже после него подписываемся на сообщения
+            com.xiaomi.xms.wearable.d sdk = com.xiaomi.xms.wearable.d.b;
+            chosen = sdk == null ? "" : sdk.chosenPkg;
+        } catch (Throwable ignored) {
+        }
+        if (chosen.startsWith("com.mc.")) {
+            log("Мост Notify — подписываюсь без авторизации");
+            registerListenerAfterAuth(node, listener);
+            return;
+        }
+        try {
+            final boolean[] settled = {false};
             Wearable.getAuthApi(this).requestPermission(node, Permission.DEVICE_MANAGER)
                     .addOnSuccessListener(perms -> main.post(() -> {
+                        if (settled[0]) return;
+                        settled[0] = true;
                         boolean granted = perms != null && perms.length > 0;
-                        if (granted) {
-                            log("Доступ к часам разрешён");
-                            registerListenerAfterAuth(node, listener);
-                        } else {
-                            log("Mi Fitness не дал доступ к часам — открой приложение на часах и подтвердите запрос");
-                            currentNode = null;
-                        }
+                        log(granted ? "Доступ к часам разрешён"
+                                : "Разрешение не выдано — пробую подписаться без него");
+                        registerListenerAfterAuth(node, listener);
                     }))
                     .addOnFailureListener(e -> main.post(() -> {
-                        log("Не удалось запросить доступ к часам: " + e.getMessage());
-                        currentNode = null;
+                        if (settled[0]) return;
+                        settled[0] = true;
+                        log("Запрос разрешения не поддержан — пробую подписаться без него");
+                        registerListenerAfterAuth(node, listener);
                     }));
+            main.postDelayed(() -> {
+                if (settled[0]) return;
+                settled[0] = true;
+                log("Запрос разрешения завис — подписываюсь без него");
+                registerListenerAfterAuth(node, listener);
+            }, 2000);
         } catch (Throwable e) {
             log("Ошибка авторизации на часах: " + e);
-            currentNode = null;
+            registerListenerAfterAuth(node, listener);
         }
     }
 

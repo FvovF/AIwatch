@@ -3,6 +3,7 @@ package com.application.watch.demo;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -27,8 +28,21 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
 
     private static boolean btPrompted = false;
 
-    /** Пакеты, которыми работает мост к часам (основной — Mi Fitness). */
-    private static final String[] BRIDGE_PKGS = {"com.mi.health", "com.xiaomi.wearable"};
+    /** Какой мост выбран в настройках ("bridge_app"): mf (по умолчанию) или notify. */
+    private static boolean notifyBridge(Context ctx) {
+        return "notify".equals(ctx.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                .getString("bridge_app", "mf"));
+    }
+
+    private static String[] bridgePkgs(Context ctx) {
+        return notifyBridge(ctx)
+                ? new String[]{"com.mc.xiaomi1", "com.mc.xiaomi1.huawei"}
+                : new String[]{"com.mi.health", "com.xiaomi.wearable"};
+    }
+
+    private static String bridgeName(Context ctx) {
+        return notifyBridge(ctx) ? "Notify For Xiaomi" : "Mi Fitness";
+    }
 
     private TextView statusView;
     private View dotView;
@@ -79,8 +93,9 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         } catch (Throwable ignored) {
         }
         // «tg @FvovFt» и повтор логов добавляются в onStart — здесь они не нужны
-        appendLog("Напоминание: Mi Fitness (com.mi.health) должен работать в фоне, "
-                + "иначе уведомления не пересылаются. Открой его и разреши автозапуск.");
+        appendLog("Напоминание: " + bridgeName(this)
+                + " (смена моста — в Настройках) должен работать в фоне, "
+                + "иначе сообщения не пересылаются. Открой его и разреши автозапуск.");
     }
 
     /** Минимальный экран вместо упавшего интерфейса — никогда не бывает пустым. */
@@ -171,13 +186,13 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
 
     // ----- статус на главном экране: проверяем всё сами и показываем -----
 
-    /** Мгновенная проверка Bluetooth и Mi Fitness — не ждём ответа сервиса. */
+    /** Мгновенная проверка Bluetooth и выбранного моста — не ждём ответа сервиса. */
     private void refreshLocalStatus() {
         if (statusView == null) return; // запасной экран — статус показывать некуда
         if (!isBluetoothEnabled()) {
             applyStatus("Bluetooth не включен — включите Bluetooth");
         } else if (!isBridgeInstalled()) {
-            applyStatus("Mi Fitness не установлен");
+            applyStatus(bridgeName(this) + " не установлен");
         } else {
             applyStatus(translate(BridgeService.currentStatus()));
         }
@@ -196,7 +211,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     private boolean isBridgeInstalled() {
         try {
             PackageManager pm = getPackageManager();
-            for (String pkg : BRIDGE_PKGS) {
+            for (String pkg : bridgePkgs(this)) {
                 try {
                     pm.getPackageInfo(pkg, 0);
                     return true;
@@ -211,10 +226,11 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     /** Человекопонятный статус вместо технического ответа сервиса. */
     private String translate(String s) {
         if (s == null || s.isEmpty()) return "Ищу часы...";
+        String name = bridgeName(this);
         if (s.startsWith("Сервис часов не отвечает")
                 || s.startsWith("Нет связи с сервисом")
-                || s.startsWith("Mi Fitness не установлен")) {
-            return "Mi Fitness не запущен — откройте его";
+                || s.startsWith(name + " не установлен")) {
+            return name + " не запущен — откройте его";
         }
         return s;
     }
@@ -227,6 +243,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             dotView.setBackgroundResource(R.drawable.bg_dot_ok);
         } else if (s.startsWith("Bluetooth")
                 || s.startsWith("Mi Fitness")
+                || s.startsWith("Notify")
                 || s.startsWith("Сервис")
                 || s.startsWith("Нет")) {
             dotView.setBackgroundResource(R.drawable.bg_dot_error);
@@ -235,20 +252,20 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         }
     }
 
-    /** Ручной запуск Mi Fitness по кнопке на главном экране. */
+    /** Ручной запуск выбранного моста по кнопке на главном экране. */
     private void openBridgeManually() {
         try {
             PackageManager pm = getPackageManager();
             Intent i = null;
-            for (String pkg : BRIDGE_PKGS) {
+            for (String pkg : bridgePkgs(this)) {
                 i = pm.getLaunchIntentForPackage(pkg);
                 if (i != null) break;
             }
             if (i == null) {
-                appendLog("Mi Fitness не установлен — установите его, чтобы подключить часы");
+                appendLog(bridgeName(this) + " не установлен — установите его, чтобы подключить часы");
                 return;
             }
-            appendLog("Открываю Mi Fitness — подключите там часы");
+            appendLog("Открываю " + bridgeName(this) + " — подключите там часы");
             startActivity(i);
         } catch (Throwable e) {
             appendLog("Не удалось открыть Mi Fitness");
@@ -268,7 +285,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             if (!isBluetoothEnabled()) {
                 applyStatus("Bluetooth не включен — включите Bluetooth");
             } else if (!isBridgeInstalled()) {
-                applyStatus("Mi Fitness не установлен");
+                applyStatus(bridgeName(this) + " не установлен");
             } else {
                 applyStatus(translate(status));
             }

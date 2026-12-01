@@ -1,60 +1,60 @@
 <template>
   <div class="page">
-    <scroll class="scroller">
-      <div class="content">
-        <div class="item send-item">
-          <div class="send" onclick="onSend">
-            <text class="send-icon">→</text>
-          </div>
+    <list class="scroller">
+      <list-item class="item send-item" type="send">
+        <div class="send" onclick="onSend">
+          <text class="send-icon">→</text>
         </div>
+      </list-item>
 
-        <div class="item display-item" style="height: {{ displayH + 18 }}px">
-          <div class="display-box" id="displaybox" style="height: {{ displayH }}px">
+      <list-item class="item display-item" type="display" style="height: {{ displayH + 18 }}px">
+        <div class="display-box" id="displaybox" style="height: {{ displayH }}px">
+          <div class="display-wrap" style="height: {{ displayWrapH }}px">
             <text class="display">{{ displayText }}</text>
           </div>
         </div>
+      </list-item>
 
-        <div class="item tools-item">
-          <div class="key tool tool-gap" onclick="addSpace">
-            <text class="tool-icon">{{ spaceIcon }}</text>
-          </div>
-          <div class="key tool tool-gap" onclick="toggleLayout">
-            <text class="tool-icon">{{ layoutLabel }}</text>
-          </div>
-          <div class="key tool" onclick="backspace" onlongpress="clearAll">
-            <text class="tool-icon">{{ backspaceIcon }}</text>
-          </div>
+      <list-item class="item tools-item" type="tools">
+        <div class="key tool tool-gap" onclick="addSpace">
+          <text class="tool-icon">{{ spaceIcon }}</text>
         </div>
+        <div class="key tool tool-gap" onclick="toggleLayout">
+          <text class="tool-icon">{{ layoutLabel }}</text>
+        </div>
+        <div class="key tool" onclick="backspace" onlongpress="clearAll">
+          <text class="tool-icon">{{ backspaceIcon }}</text>
+        </div>
+      </list-item>
 
-        <div class="row keypad" for="{{padRows}}">
-          <div class="key letter" onclick="onPad($idx, 0)">
-            <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c0 }}</text>
-          </div>
-          <div class="key letter" onclick="onPad($idx, 1)">
-            <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c1 }}</text>
-          </div>
-          <div class="key letter letter-last" onclick="onPad($idx, 2)">
-            <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c2 }}</text>
-          </div>
+      <list-item class="row keypad" type="pad" for="{{padRows}}">
+        <div class="key letter" onclick="onPad($idx, 0)">
+          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c0 }}</text>
         </div>
+        <div class="key letter" onclick="onPad($idx, 1)">
+          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c1 }}</text>
+        </div>
+        <div class="key letter letter-last" onclick="onPad($idx, 2)">
+          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c2 }}</text>
+        </div>
+      </list-item>
 
-        <div class="row keypad" for="{{numRows}}">
-          <div class="key letter" onclick="addLetter($item.c0)">
-            <text class="letter-big">{{ $item.c0 }}</text>
-          </div>
-          <div class="key letter" onclick="addLetter($item.c1)">
-            <text class="letter-big">{{ $item.c1 }}</text>
-          </div>
-          <div class="key letter letter-last" onclick="addLetter($item.c2)">
-            <text class="letter-big">{{ $item.c2 }}</text>
-          </div>
+      <list-item class="row keypad" type="num" for="{{numRows}}">
+        <div class="key letter" onclick="addLetter($item.c0)">
+          <text class="letter-big">{{ $item.c0 }}</text>
         </div>
+        <div class="key letter" onclick="addLetter($item.c1)">
+          <text class="letter-big">{{ $item.c1 }}</text>
+        </div>
+        <div class="key letter letter-last" onclick="addLetter($item.c2)">
+          <text class="letter-big">{{ $item.c2 }}</text>
+        </div>
+      </list-item>
 
-        <div class="item footer-item">
-          <text class="footer">tg @FvovFt</text>
-        </div>
-      </div>
-    </scroll>
+      <list-item class="item footer-item" type="footer">
+        <text class="footer">tg @FvovFt · v41</text>
+      </list-item>
+    </list>
 
     <!-- скрытый холст: им меряем ширину глифа ⌫, сам ничего не рисует -->
     <canvas id="fontprobe" class="fontprobe"></canvas>
@@ -119,6 +119,14 @@ export default {
       // окно начинается в 1 строку и растёт по строке (21px) на каждую строку
       const lines = this.$app.$def.wrapLines(null, this.input, this.usableW(), 16)
       return Math.max(1, lines.length) * 21 + 20
+    },
+
+    // невидимая обёртка текста: +1px по чётности длины ввода. list
+    // перерисовывает элемент только при смене высоты/стиля — смена высоты
+    // ОБЁРТКИ заставляет перекрашиваться текст внутри, а само окно не дёргается
+    displayWrapH() {
+      const lines = this.$app.$def.wrapLines(null, this.input, this.usableW(), 16)
+      return Math.max(1, lines.length) * 21 + (this.input.length % 2)
     },
 
     // набранный текст с расставленными переносами: длинные слова рвутся
@@ -197,16 +205,18 @@ export default {
 
   onPad(row, col) {
     const grid = this.grid()
-    const cell = grid[row * 3 + col]
-    if (!cell) return // пустая ячейка — некликабельная
     if (this.selectedRow && this.selectedRow.row === row) {
       // буква идёт из ВЫБРАННОЙ группы по индексу нажатой колонки,
-      // а не из группы той колонки, по которой нажали
+      // а не из группы той колонки, по которой нажали. Проверка cell
+      // здесь не нужна: развёрнутые буквы могут стоять и в null-ячейках
+      // сетки (.!? в английской раскладке стоит слева, рядом пусто)
       const chosen = grid[row * 3 + this.selectedRow.col]
       const letter = chosen[col]
       if (letter) this.addLetter(letter)
       this.selectedRow = null
     } else {
+      const cell = grid[row * 3 + col]
+      if (!cell) return // пустая ячейка — некликабельная
       this.selectedRow = { row, col }
     }
     this.buildPad()
@@ -327,25 +337,8 @@ export default {
 }
 
 .scroller {
-  /* scroll, в отличие от list, не растягивается от flex:1 — задаём
-    высоту экрана явно (как chat-list в detail.ux) */
-  height: 520px;
+  flex: 1;
   width: 100%;
-}
-
-.content {
-  flex-direction: column;
-  width: 100%;
-}
-
-/* дети .content не сжимаются под высоту экрана: иначе flex-shrink
-  сплющивает клавиатуру — scroll должен просто прокручивать лишнее */
-.send-item,
-.display-item,
-.tools-item,
-.row,
-.footer-item {
-  flex-shrink: 0;
 }
 
 .item {
@@ -400,6 +393,12 @@ export default {
   background-color: #3a3835;
   justify-content: flex-start;
   align-items: flex-start;
+}
+
+/* обёртка текста внутри окна: её высота меняется на 1px при каждом
+  нажатии (см. displayWrapH) — это невидимо и дёргает перерисовку текста */
+.display-wrap {
+  width: 100%;
 }
 
 .display {

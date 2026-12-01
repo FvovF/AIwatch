@@ -6,6 +6,15 @@ import storage from "@system.storage"
 // долгие чаты разрастают storage до мегабайтов
 const MAX_MESSAGES = 100
 
+// canvas меряет ширину системным шрифтом сборки, реальный шрифт на часах
+// уже — слова переносились, хотя визуально влезали («и тёплая речка»).
+// Поправка подбирается по факту: меньше 0.93 — текст начнёт вылезать за край
+const MEASURE_CORR = 0.90
+
+// запасная оценка по классам букв тоже завышает (кириллица ~на 10%):
+// поправка та же логика, но сильнее — подбирается по факту на часах
+const EST_CORR = 0.84
+
 export default {
   onCreate() {
     this.conn = interconnect.instance()
@@ -202,22 +211,23 @@ export default {
   // слово длиннее строки рвётся по буквам (Vela text длинные слова не рвёт,
   // поэтому страницы рисуют переносы сами — склеивают строки через \n).
   // \n во входном тексте — принудительный перенос. Ширина букв меряется
-  // canvas-ом (measureText); если замер недоступен — прикидка по классам букв
-  wrapLines(ctx, text, usable, fontSize) {
+  // canvas-ом (measureText); если замер недоступен — прикидка по классам букв.
+  // fontWeight — «normal»/«bold»: жирный шире, иначе замер врёт для заголовков
+  wrapLines(ctx, text, usable, fontSize, fontWeight) {
     const t = String(text || "")
     if (!(usable > 10)) return t.split("\n")
     let measure = null
     try {
       if (ctx && typeof ctx.measureText === "function") {
-        ctx.font = (fontSize || 16) + "px sans-serif"
+        ctx.font = (fontWeight === "bold" ? "bold " : "") + (fontSize || 16) + "px sans-serif"
         if (ctx.measureText("ШШШШ").width > 0) {
-          measure = s => (ctx.measureText(s).width || 0)
+          measure = s => (ctx.measureText(s).width || 0) * MEASURE_CORR
           this._measureMode = "canvas"
         }
       }
     } catch (e) {}
     if (!measure) {
-      measure = s => this.estimateWidth(s, fontSize || 16)
+      measure = s => this.estimateWidth(s, fontSize || 16, fontWeight === "bold")
       this._measureMode = "классы"
     }
     try {
@@ -272,15 +282,19 @@ export default {
   },
 
   // прикидка ширины по классам букв (px при 16px): грубая, но отличает
-  // широкие ШЩМ от узких единиц — главное, чего не умел счёт по символам
-  estimateWidth(s, fontSize) {
+  // широкие ШЩМ от узких единиц — главное, чего не умел счёт по символам.
+  // Жирный шире обычного примерно на 6% — учитываем, иначе перенос врёт
+  estimateWidth(s, fontSize, bold) {
     let w = 0
     for (let i = 0; i < s.length; i++) w += this.charW(s.charAt(i))
-    return w * (fontSize || 16) / 16
+    return w * (fontSize || 16) / 16 * (bold ? 1.06 : 1) * EST_CORR
   },
 
   charW(ch) {
-    if (" il1I.,;:'\"".indexOf(ch) >= 0) return 5
+    // «1» в реальном шрифте широкая, как цифра (иначе окно ввода отстаёт
+    // от текста при наборе единиц); остальные узкие — честно узкие
+    if (ch === "1") return 9
+    if (" ilI.,;:'\"".indexOf(ch) >= 0) return 5
     if ("ШЩМЖЫЮФшщмжыюфW@".indexOf(ch) >= 0) return 16
     const c = ch.charCodeAt(0)
     if (c >= 0x400 && c <= 0x4ff) return 11 // кириллица

@@ -51,8 +51,8 @@ public class ChatActivity extends Activity
     private ImageView previewImg;
     private String chatId = ""; // пусто — новый чат, создаётся при первой отправке
     private String pendingSendText; // текст, ждущий подтверждения удаления старого чата
-    private String pendingSendImg; // фото, ждущее того же подтверждения
-    private String pendingImgPath; // выбранное фото: файл в filesDir/images
+    private List<String> pendingSendImgs; // фото, ждущие того же подтверждения
+    private final List<String> pendingImgs = new ArrayList<>(); // фото к отправке (одно и больше)
     private String camTempPath; // файл, переданный камере под снимок
     private final List<String> transientErrors = new ArrayList<>(); // ошибки запроса
     private boolean lengthWarned; // уже предупредили о лимите длины
@@ -168,7 +168,7 @@ public class ChatActivity extends Activity
 
     private void updateSendEnabled() {
         findViewById(R.id.btn_send).setEnabled(
-                input.getText().toString().trim().length() > 0 || pendingImgPath != null);
+                input.getText().toString().trim().length() > 0 || !pendingImgs.isEmpty());
     }
 
     /** Открыть чат по id (пустой id — новый чат). */
@@ -345,40 +345,72 @@ public class ChatActivity extends Activity
                 }
                 onPhotoReady(saved);
             } else if (requestCode == RC_GALLERY) {
-                if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
-                String tmp = ChatImages.copyToTemp(this, data.getData());
-                if (tmp == null) {
-                    Toast.makeText(this, "Не удалось прочитать фото", Toast.LENGTH_SHORT).show();
-                    return;
+                if (resultCode != RESULT_OK || data == null) return;
+                // мультивыбор: все выбранные из ClipData; одиночный — getData()
+                if (data.getClipData() != null) {
+                    android.content.ClipData clip = data.getClipData();
+                    int failed = 0;
+                    for (int k = 0; k < clip.getItemCount(); k++) {
+                        Uri uri = clip.getItemAt(k).getUri();
+                        if (uri == null || !pickGalleryImage(uri)) failed++;
+                    }
+                    if (failed > 0) Toast.makeText(this,
+                            "Не удалось прочитать фото: " + failed, Toast.LENGTH_SHORT).show();
+                } else if (data.getData() != null) {
+                    pickGalleryImage(data.getData());
                 }
-                String saved = ChatImages.normalize(this, tmp);
-                new File(tmp).delete();
-                onPhotoReady(saved);
             }
         } catch (Throwable e) {
             Toast.makeText(this, "Ошибка фото: " + e, Toast.LENGTH_LONG).show();
         }
     }
 
-    /** Фото приведено к компактному JPEG — показать в превью над полем ввода. */
+    /** Одно фото из галереи: скопировать, сжать, добавить к отправляемым. */
+    private boolean pickGalleryImage(Uri uri) {
+        try {
+            String tmp = ChatImages.copyToTemp(this, uri);
+            if (tmp == null) return false;
+            String saved = ChatImages.normalize(this, tmp);
+            new File(tmp).delete();
+            onPhotoReady(saved);
+            return saved != null;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** Фото приведено к компактному JPEG — прикрепить (только одно: новое
+     * заменяет прежнее), показать превью. */
     private void onPhotoReady(String savedPath) {
         if (savedPath == null) {
             Toast.makeText(this, "Не удалось обработать фото", Toast.LENGTH_SHORT).show();
             return;
         }
-        setPreview(savedPath);
+        pendingImgs.clear();
+        pendingImgs.add(savedPath);
+        refreshPreview();
     }
 
-    /** Показать/убрать превью выбранного фото. */
-    private void setPreview(String path) {
-        pendingImgPath = path;
-        if (path == null) {
+    /** Превью отправляемых фото: последнее крупно, рядом счётчик. */
+    private void refreshPreview() {
+        if (pendingImgs.isEmpty()) {
             previewRow.setVisibility(View.GONE);
         } else {
-            previewImg.setImageBitmap(ChatImages.decodeSampled(path, ChatImages.THUMB_DIM));
+            previewImg.setImageBitmap(ChatImages.decodeSampled(
+                    pendingImgs.get(pendingImgs.size() - 1), ChatImages.THUMB_DIM));
+            TextView caption = findViewById(R.id.preview_text);
+            caption.setText(pendingImgs.size() == 1
+                    ? "Фото прикреплено" : "Фото: " + pendingImgs.size());
             previewRow.setVisibility(View.VISIBLE);
         }
         updateSendEnabled();
+    }
+
+    /** Убрать превью и все прикреплённые фото (крестик в превью). */
+    private void setPreview(String path) {
+        pendingImgs.clear();
+        if (path != null) pendingImgs.add(path);
+        refreshPreview();
     }
 
     // ----- отправка -----
@@ -386,7 +418,7 @@ public class ChatActivity extends Activity
     /** Отправка: при переполнении 10 чатов сначала спросить про удаление старейшего. */
     private void send() {
         String text = input.getText().toString().trim();
-        if (text.isEmpty() && pendingImgPath == null) return;
+        if (text.isEmpty() && pendingImgs.isEmpty()) return;
         try {
             if (chatId.isEmpty() && PhoneChats.load(this).length() >= PhoneChats.MAX_CHATS) {
                 JSONArray chats = PhoneChats.load(this);
@@ -394,34 +426,35 @@ public class ChatActivity extends Activity
                 String name = oldest == null ? "Чат" : oldest.optString("title", "Чат");
                 String oldestId = oldest == null ? "" : oldest.optString("id");
                 pendingSendText = text;
-                pendingSendImg = pendingImgPath;
+                pendingSendImgs = new ArrayList<>(pendingImgs);
                 new AlertDialog.Builder(this)
                         .setTitle("Лимит чатов")
                         .setMessage("Удалится чат \"" + name + "\". Продолжить?")
                         .setPositiveButton("Удалить", (d, w) -> {
                             PhoneChats.deleteChat(this, oldestId, null);
                             BridgeService.sendChatDeleted(oldestId);
-                            doSend(pendingSendText, pendingSendImg);
+                            doSend(pendingSendText, pendingSendImgs);
                             pendingSendText = null;
-                            pendingSendImg = null;
+                            pendingSendImgs = null;
                         })
                         .setNegativeButton("Отмена", (d, w) -> {
                             pendingSendText = null;
-                            pendingSendImg = null;
+                            pendingSendImgs = null;
                         })
                         .show();
                 return;
             }
-            doSend(text, pendingImgPath);
+            doSend(text, new ArrayList<>(pendingImgs));
         } catch (Throwable e) {
             Toast.makeText(this, "Не удалось отправить: " + e, Toast.LENGTH_LONG).show();
         }
     }
 
     /** Создать чат при необходимости и отправить сообщение (с фото или без). */
-    private void doSend(String text, String imgPath) {
+    private void doSend(String text, List<String> imgs) {
         input.setText("");
         setPreview(null);
+        hideKeyboard(); // отправили — клавиатура сворачивается, ответ видно сразу
         transientErrors.clear(); // новая отправка — старые ошибки неактуальны
         try {
             if (chatId.isEmpty()) {
@@ -431,16 +464,28 @@ public class ChatActivity extends Activity
             }
             // текст фото-сообщения одинаков на телефоне и часах («Фото» + подпись),
             // чтобы мерж при синхронизации не плодил дублей
-            String stored = imgPath != null
+            String stored = imgs != null && !imgs.isEmpty()
                     ? "Фото" + (text.isEmpty() ? "" : "\n" + text)
                     : text;
             // ts путешествует с сообщением: дедуп на часах отличит его при синке
             long ts = System.currentTimeMillis();
-            PhoneChats.appendMessage(this, chatId, "user", stored, imgPath, ts);
+            PhoneChats.appendMessage(this, chatId, "user", stored,
+                    imgs == null || imgs.isEmpty() ? null : new JSONArray(imgs), ts);
             renderMessages();
-            BridgeService.sendChatQuery(this, stored, chatId, imgPath, ts);
+            BridgeService.sendChatQuery(this, stored, chatId, imgs, ts);
         } catch (Throwable e) {
             Toast.makeText(this, "Не удалось отправить: " + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Свернуть экранную клавиатуру и снять фокус с поля ввода. */
+    private void hideKeyboard() {
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+            input.clearFocus();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -458,11 +503,24 @@ public class ChatActivity extends Activity
                 JSONObject m = msgs.optJSONObject(i);
                 if (m == null) continue;
                 boolean user = "user".equals(m.optString("role"));
-                String img = m.optString("img", "");
-                if (img.isEmpty()) {
-                    addBubble(m.optString("text", ""), user);
+                String text = m.optString("text", "");
+                JSONArray imgs = m.optJSONArray("imgs");
+                if (imgs != null && imgs.length() > 0) {
+                    // несколько фото — одним пузырём, подпись общая под ними
+                    List<String> paths = new ArrayList<>();
+                    for (int k = 0; k < imgs.length(); k++) {
+                        String p = imgs.optString(k, "");
+                        if (!p.isEmpty()) paths.add(p);
+                    }
+                    if (paths.isEmpty()) addBubble(text, user);
+                    else addImagesBubble(paths, text, user);
                 } else {
-                    addImageBubble(img, m.optString("text", ""), user);
+                    String img = m.optString("img", "");
+                    if (img.isEmpty()) {
+                        addBubble(text, user);
+                    } else {
+                        addImagesBubble(java.util.Collections.singletonList(img), text, user);
+                    }
                 }
             }
             // временные ошибки запроса — под сообщениями, в чат не пишутся
@@ -521,8 +579,9 @@ public class ChatActivity extends Activity
         msgBox.addView(row);
     }
 
-    /** Пузырь с фото: картинка + подпись, по тапу — просмотр во весь экран. */
-    private void addImageBubble(String imgPath, String text, boolean user) {
+    /** Пузырь с фото: одна или несколько картинок столбиком + подпись,
+     * по тапу — просмотр во весь экран. Все фото одного сообщения — в одном пузыре. */
+    private void addImagesBubble(List<String> imgPaths, String text, boolean user) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
@@ -536,14 +595,15 @@ public class ChatActivity extends Activity
         bubble.setBackgroundResource(user ? R.drawable.bg_bubble_user : R.drawable.bg_bubble_ai);
         bubble.setPadding(dp(4), dp(4), dp(4), dp(4));
 
-        Bitmap b = ChatImages.decodeSampled(imgPath, ChatImages.THUMB_DIM);
-        if (b != null) {
+        // ширина фото — до 60% экрана, высота — до 300dp на каждое, пропорции сохраняем
+        int maxW = Math.round(getResources().getDisplayMetrics().widthPixels * 0.6f);
+        int maxH = dp(300);
+        for (String imgPath : imgPaths) {
+            Bitmap b = ChatImages.decodeSampled(imgPath, ChatImages.THUMB_DIM);
+            if (b == null) continue;
             ImageView iv = new ImageView(this);
             iv.setImageBitmap(b);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            // ширина фото — до 60% экрана, высота — до 300dp, пропорции сохраняем
-            int maxW = Math.round(getResources().getDisplayMetrics().widthPixels * 0.6f);
-            int maxH = dp(300);
             float k = Math.min(1f, Math.min((float) maxW / b.getWidth(),
                     (float) maxH / b.getHeight()));
             LinearLayout.LayoutParams ivParams = new LinearLayout.LayoutParams(

@@ -28,10 +28,10 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
 
     private static boolean btPrompted = false;
 
-    /** Какой мост выбран в настройках ("bridge_app"): mf (по умолчанию) или notify. */
+    /** Какой мост выбран в настройках ("bridge_app"): notify (по умолчанию) или mf. */
     private static boolean notifyBridge(Context ctx) {
         return "notify".equals(ctx.getSharedPreferences("bridge", Context.MODE_PRIVATE)
-                .getString("bridge_app", "mf"));
+                .getString("bridge_app", "notify"));
     }
 
     private static String[] bridgePkgs(Context ctx) {

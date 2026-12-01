@@ -61,6 +61,7 @@
 
 <script>
 import router from "@system.router"
+import device from "@system.device"
 
 // клавиатура как на кнопочном телефоне: 4 строки × 3 столбца.
 // русская: 11 групп по 3 буквы + знаки препинания;
@@ -98,39 +99,49 @@ export default {
     layoutLabel: "ru"
   },
 
-  // ширина строки набранного текста: точная — из rect; если getBoundingClientRect
-  // в Vela нет — константа экрана Mi Band 10 (192px минус паддинги 12+12 у
-  // строки списка и 12+12 у окна); 0.96 — запас на расхождение шрифта canvas
+  // ширина строки набранного текста: от ширины экрана устройства (@system.device
+  // — на Band 11 своя ширина, окно подстраивается само); запас на Band 10 — 192.
+  // Минус паддинги 12+12 у строки списка и 12+12 у окна; 0.96 — запас на ширину
+  // букв (замер по классам чуть точнее реального шрифта)
   usableW() {
-    if (!this._boxW) {
-      try {
-        const r = this.$element("displaybox").getBoundingClientRect()
-        const w = r ? (r.width || (r.right - r.left)) : 0
-        if (w > 40) this._boxW = w
-      } catch (e) {}
-    }
-    const box = this._boxW > 40 ? this._boxW : 168
-    return box * 0.96 - 24
+    const screenW = this._screenW > 40 ? this._screenW : 192
+    return (screenW - 24) * 0.96 - 24
   },
 
   computed: {
     // высота окна ввода: по числу строк из нашей раскладки (wrapLines в
-    // app.ux) — переносы рисуем сами, поэтому высота всегда совпадает
+    // app.ux) — переносы рисуем сами, поэтому высота всегда совпадает.
+    // Canvas-замер (measureText) на Band 11 не работает — меряем всегда
+    // по классам букв, это детерминировано на любом устройстве
     displayH() {
-      const lines = this.$app.$def.wrapLines(this._probeCtx, this.input, this.usableW(), 16)
-      return Math.max(76, lines.length * 21 + 20)
+      // окно начинается в 1 строку и растёт по строке (21px) на каждую строку
+      const lines = this.$app.$def.wrapLines(null, this.input, this.usableW(), 16)
+      return Math.max(1, lines.length) * 21 + 20
     },
 
     // набранный текст с расставленными переносами: длинные слова рвутся
     // по буквам, ШЩМ и единички занимают ровно столько места, сколько нужно
     displayText() {
       return this.$app.$def
-        .wrapLines(this._probeCtx, this.input, this.usableW(), 16)
+        .wrapLines(null, this.input, this.usableW(), 16)
         .join("\n")
     }
   },
 
   onInit() {
+    // настоящая ширина экрана — из системы; не ответила или старая прошивка
+    // без @system.device — остаётся Band 10 (192)
+    this._screenW = 0
+    try {
+      device.getInfo({
+        success: d => {
+          const w = d && d.screen && d.screen.width
+          if (w > 40) this._screenW = w
+        },
+        fail: () => {}
+      })
+    } catch (e) {}
+
     // цифры, знаки математики и скобки — всё по 3 в ряд
     this.numRows = [
       ["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"],
@@ -151,13 +162,10 @@ export default {
         const missing = width("\ue000")
         const del = width("⌫")
         if (del > 0 && del !== missing) this.backspaceIcon = "⌫"
-        // этот же контекст меряет ширину набранного текста для высоты окна
-        this._probeCtx = ctx
       }
     } catch (e) {
       // измерить не удалось — остаётся ←
     }
-    this._boxW = 0
   },
 
   // текущая сетка групп по раскладке

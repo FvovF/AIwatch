@@ -100,17 +100,21 @@ export default {
   },
 
   // ширина строки сообщения: rect ленты, иначе константа экрана
-  // Mi Band 10 (192px минус паддинги страницы 14+14)
+  // Mi Band 10 (192px минус паддинги страницы 14+14). Запас 8px: измерение
+  // canvas-ом чуть уже реальной отрисовки, и при маленьком запасе последний
+  // символ длинной строки (например «ЩЩЩ…») лишь выглядывал справа
   msgUsable() {
     const list = this._listW > 40 ? this._listW : 164
-    return list * 0.96
+    return list - 8
   },
 
   // элемент ленты: текст с нашими переносами + высота по числу строк.
   // Vela text длинные слова не рвёт, поэтому переносы расставляем сами
-  // (wrapLines в app.ux) — тогда высота всегда совпадает с отрисовкой
+  // (wrapLines в app.ux) — тогда высота всегда совпадает с отрисовкой.
+  // Вопрос пользователя жирный — замеряем тоже жирным
   item(role, text) {
-    const lines = this.$app.$def.wrapLines(this._probeCtx, text, this.msgUsable(), 19)
+    const lines = this.$app.$def.wrapLines(
+      this._probeCtx, text, this.msgUsable(), 19, role === "user" ? "bold" : "normal")
     return {
       role,
       text: lines.join("\n"),

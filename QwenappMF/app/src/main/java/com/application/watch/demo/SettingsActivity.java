@@ -48,7 +48,7 @@ public class SettingsActivity extends Activity {
             bridgeBtn.setOnClickListener(v -> {
                 final String[] names = {"Mi Fitness", "Notify For Xiaomi"};
                 final String[] values = {"mf", "notify"};
-                int current = "notify".equals(prefs.getString("bridge_app", "mf")) ? 1 : 0;
+                int current = "notify".equals(prefs.getString("bridge_app", "notify")) ? 1 : 0;
                 new AlertDialog.Builder(this)
                         .setTitle("Мост к часам")
                         .setSingleChoiceItems(names, current, (d, which) -> {
@@ -141,7 +141,7 @@ public class SettingsActivity extends Activity {
 
     private void updateBridgeLabel(Button b) {
         boolean notify = "notify".equals(getSharedPreferences("bridge", MODE_PRIVATE)
-                .getString("bridge_app", "mf"));
+                .getString("bridge_app", "notify"));
         b.setText("Мост: " + (notify ? "Notify For Xiaomi" : "Mi Fitness"));
     }
 

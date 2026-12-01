@@ -177,7 +177,7 @@ public final class PhoneChats {
     }
 
     public static void appendMessage(Context ctx, String chatId, String role, String text) {
-        appendMessage(ctx, chatId, role, text, null, 0);
+        appendMessage(ctx, chatId, role, text, (String) null, 0);
     }
 
     public static void appendMessage(Context ctx, String chatId, String role, String text, String img) {
@@ -194,6 +194,13 @@ public final class PhoneChats {
      */
     public static void appendMessage(Context ctx, String chatId, String role, String text,
                                      String img, long ts) {
+        appendMessage(ctx, chatId, role, text,
+                img == null || img.isEmpty() ? null : new JSONArray().put(img), ts);
+    }
+
+    /** То же с несколькими фото: img — массив путей; «img» остаётся первым для совместимости. */
+    public static void appendMessage(Context ctx, String chatId, String role, String text,
+                                     JSONArray imgs, long ts) {
         if (text == null || text.isEmpty()) return;
         if (text.length() > MAX_TEXT) text = text.substring(0, MAX_TEXT);
         JSONArray chats = load(ctx);
@@ -206,8 +213,8 @@ public final class PhoneChats {
                 chat.put("messages", msgs);
             }
             if (ts <= 0) ts = System.currentTimeMillis();
-            // защита от дублей: строгое совпадение, включая ts
-            String imgKey = img == null ? "" : img;
+            // защита от дублей: строгое совпадение, включая ts (фото — по первому пути)
+            String imgKey = imgs != null && imgs.length() > 0 ? imgs.optString(0, "") : "";
             if (msgs.length() > 0) {
                 JSONObject last = msgs.optJSONObject(msgs.length() - 1);
                 if (last != null && role.equals(last.optString("role"))
@@ -219,16 +226,16 @@ public final class PhoneChats {
             m.put("role", role);
             m.put("text", text);
             m.put("ts", ts);
-            if (img != null && !img.isEmpty()) m.put("img", img);
+            if (imgs != null && imgs.length() > 0) {
+                m.put("img", imgs.optString(0, ""));
+                if (imgs.length() > 1) m.put("imgs", imgs);
+            }
             msgs.put(m);
             while (msgs.length() > MAX_MESSAGES) {
-                // вытесненное сообщение с фото уносит и его файл — иначе
+                // вытесненное сообщение с фото уносит и его файлы — иначе
                 // файлы копятся до перезапуска сервиса
                 JSONObject dropped = msgs.optJSONObject(0);
-                if (dropped != null) {
-                    String droppedImg = dropped.optString("img", "");
-                    if (!droppedImg.isEmpty()) new File(droppedImg).delete();
-                }
+                if (dropped != null) deleteMessageImages(dropped);
                 msgs.remove(0);
             }
             save(ctx, chats);
@@ -300,16 +307,14 @@ public final class PhoneChats {
                     copy.put("text", text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) : text);
                     if (ts > 0) copy.put("ts", ts);
                     if (m.has("img") && !m.optString("img", "").isEmpty()) copy.put("img", m.optString("img"));
+                    if (m.has("imgs")) copy.put("imgs", m.optJSONArray("imgs"));
                     msgs.put(copy);
                     changed = true;
                 }
             }
             while (msgs.length() > MAX_MESSAGES) {
                 JSONObject dropped = msgs.optJSONObject(0);
-                if (dropped != null) {
-                    String droppedImg = dropped.optString("img", "");
-                    if (!droppedImg.isEmpty()) new File(droppedImg).delete();
-                }
+                if (dropped != null) deleteMessageImages(dropped);
                 msgs.remove(0);
             }
             if (changed) {
@@ -337,6 +342,8 @@ public final class PhoneChats {
                 if (ts > 0) h.put("ts", ts);
                 String img = m.optString("img", "");
                 if (!img.isEmpty()) h.put("img", img);
+                JSONArray imgs = m.optJSONArray("imgs");
+                if (imgs != null && imgs.length() > 0) h.put("imgs", imgs);
                 out.put(h);
             }
         } catch (Exception ignored) {
@@ -360,6 +367,11 @@ public final class PhoneChats {
                     if (m == null) continue;
                     String img = m.optString("img", "");
                     if (!img.isEmpty()) used.add(new File(img).getName());
+                    JSONArray imgs = m.optJSONArray("imgs");
+                    for (int k = 0; imgs != null && k < imgs.length(); k++) {
+                        String p = imgs.optString(k, "");
+                        if (!p.isEmpty()) used.add(new File(p).getName());
+                    }
                 }
             }
             File[] files = ChatImages.imagesDir(ctx).listFiles();
@@ -367,6 +379,17 @@ public final class PhoneChats {
                 if (!used.contains(files[i].getName())) files[i].delete();
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /** Удалить фото-файлы вытесненного/удалённого сообщения (одно или несколько). */
+    private static void deleteMessageImages(JSONObject m) {
+        String img = m.optString("img", "");
+        if (!img.isEmpty()) new File(img).delete();
+        JSONArray imgs = m.optJSONArray("imgs");
+        for (int i = 0; imgs != null && i < imgs.length(); i++) {
+            String p = imgs.optString(i, "");
+            if (!p.isEmpty()) new File(p).delete();
         }
     }
 }

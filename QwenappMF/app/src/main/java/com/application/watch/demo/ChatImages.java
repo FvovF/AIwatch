@@ -45,7 +45,8 @@ public final class ChatImages {
         InputStream in = null;
         OutputStream out = null;
         try {
-            File tmp = new File(ctx.getCacheDir(), "pick_" + System.currentTimeMillis());
+            File tmp = new File(ctx.getCacheDir(), "pick_"
+                    + System.currentTimeMillis() + "_" + SEQ.incrementAndGet());
             in = ctx.getContentResolver().openInputStream(uri);
             out = new FileOutputStream(tmp);
             byte[] buf = new byte[16384];
@@ -77,11 +78,17 @@ public final class ChatImages {
         return saveBitmap(ctx, b);
     }
 
+    /** Счётчик для имён файлов: два фото за одну миллисекунду (мультивыбор
+     * из галереи) не должны затирать друг друга одинаковым именем. */
+    private static final java.util.concurrent.atomic.AtomicLong SEQ =
+            new java.util.concurrent.atomic.AtomicLong();
+
     /** Сохранить готовый bitmap как JPEG в filesDir/images. null — не вышло. */
     public static String saveBitmap(Context ctx, Bitmap b) {
         if (b == null) return null;
         try {
-            File f = new File(imagesDir(ctx), "img_" + System.currentTimeMillis() + ".jpg");
+            File f = new File(imagesDir(ctx), "img_" + System.currentTimeMillis()
+                    + "_" + SEQ.incrementAndGet() + ".jpg");
             FileOutputStream out = new FileOutputStream(f);
             b.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out);
             out.close();

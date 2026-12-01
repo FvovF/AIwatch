@@ -93,10 +93,10 @@ public class BridgeService extends Service {
     private static final String ALERT_CHANNEL_ID = "alerts";
     private static final int ALERT_BT_ID = 2;
     private static final int ALERT_NOTIFY_ID = 3;
-    /** Какой мост выбран в настройках ("bridge_app"): mf (по умолчанию) или notify. */
+    /** Какой мост выбран в настройках ("bridge_app"): notify (по умолчанию) или mf. */
     private static boolean notifyBridge(Context ctx) {
         return "notify".equals(ctx.getSharedPreferences("bridge", Context.MODE_PRIVATE)
-                .getString("bridge_app", "mf"));
+                .getString("bridge_app", "notify"));
     }
 
     private static String[] bridgePkgs(Context ctx) {
@@ -160,24 +160,25 @@ public class BridgeService extends Service {
 
     private static final class Pending {
         final String text;
-        final String imgPath; // фото в запросе: файл в filesDir/images или null
+        final JSONArray imgs; // фото в запросе: массив путей или null
         final long ts; // время создания вопроса; повтор с часов несёт тот же ts
         final JSONArray history; // предыдущие сообщения чата: [{role, text}, ...]
         final String chatId; // чат, в который попадёт вопрос и ответ ("" — старые часы)
         int retries = 0;
 
-        Pending(String text, String imgPath, long ts, JSONArray history, String chatId) {
+        Pending(String text, JSONArray imgs, long ts, JSONArray history, String chatId) {
             this.text = text;
-            this.imgPath = imgPath;
+            this.imgs = imgs;
             this.ts = ts;
             this.history = history != null ? history : new JSONArray();
             this.chatId = chatId == null ? "" : chatId;
         }
 
-        /** Ключ защиты от дублей: текст + ts + фото. Повтор с часов — тот же ts,
+        /** Ключ защиты от дублей: текст + ts + первое фото. Повтор с часов — тот же ts,
          * а два одинаковых сообщения, отправленных в разное время, различаются. */
         String key() {
-            return text + "|" + ts + "|" + (imgPath == null ? "" : imgPath);
+            return text + "|" + ts + "|"
+                    + (imgs == null || imgs.length() == 0 ? "" : imgs.optString(0, ""));
         }
     }
 
@@ -306,14 +307,15 @@ public class BridgeService extends Service {
         if (l != null) main.post(l::onChatsChanged);
     }
 
-    /** Фото прилагается к запросу: imgPath — файл в filesDir/images или null. */
-    public static void sendChatQuery(Context ctx, String text, String chatId, String imgPath, long ts) {
+    /** Фото прилагаются к запросу: imgs — массив путей (одно или больше) или null. */
+    public static void sendChatQuery(Context ctx, String text, String chatId, List<String> imgs, long ts) {
         BridgeService s = sInstance;
         if (s == null) return;
         JSONArray history = PhoneChats.history(ctx, chatId);
         // на часы ничего не высылаем: чаты с телефона появляются там только
         // по кнопке обновления (sync-request)
-        s.handleQuery(text, imgPath, ts, history, chatId);
+        s.handleQuery(text, imgs == null || imgs.isEmpty() ? null : new JSONArray(imgs),
+                ts, history, chatId);
     }
 
     /** Часы запросили синхронизацию: выгружаем все чаты по одному с паузами. */
@@ -776,8 +778,8 @@ public class BridgeService extends Service {
 
     // ----- обработка запроса (всё в main-потоке) -----
 
-    private void handleQuery(String text, String imgPath, long ts, JSONArray history, String chatId) {
-        Pending p = new Pending(text, imgPath, ts, history, chatId);
+    private void handleQuery(String text, JSONArray imgs, long ts, JSONArray history, String chatId) {
+        Pending p = new Pending(text, imgs, ts, history, chatId);
         for (Pending q : queue) {
             if (q.key().equals(p.key())) return; // уже ждёт интернета
         }
@@ -922,10 +924,15 @@ public class BridgeService extends Service {
                 wl.acquire(180000L);
             }
 
-            // файл фото мог не сохраниться — тогда запрос уходит как текстовый
-            boolean withImg = p.imgPath != null && new File(p.imgPath).exists();
+            // файлы фото могли не сохраниться — тогда запрос уходит как текстовый
+            int imgCount = 0;
+            for (int i = 0; p.imgs != null && i < p.imgs.length(); i++) {
+                if (new File(p.imgs.optString(i, "")).exists()) imgCount++;
+            }
+            boolean withImg = imgCount > 0;
             if (withImg) {
-                log("Запрос с фото: " + new File(p.imgPath).length() / 1024 + " КБ");
+                log("Запрос с фото (" + imgCount + "): "
+                        + new File(p.imgs.optString(0, "")).length() / 1024 + " КБ");
             }
             JSONObject body = new JSONObject();
             body.put("model", model());
@@ -965,7 +972,7 @@ public class BridgeService extends Service {
                 // к недавним фото прикладываем сами изображения (vision-формат),
                 // чтобы можно было задавать вопросы по уже отправленным фото
                 if (attachImg && role.equals("user")) {
-                    JSONArray parts = imageParts(content, m.optString("img"));
+                    JSONArray parts = imageParts(content, messageImgs(m));
                     if (parts != null) {
                         messages.put(new JSONObject().put("role", role).put("content", parts));
                         continue;
@@ -973,8 +980,10 @@ public class BridgeService extends Service {
                 }
                 messages.put(new JSONObject().put("role", role).put("content", content));
             }
-            // само сообщение: с фото — массивом частей (текст + image_url data URI)
-            JSONArray parts = withImg ? imageParts(p.text, p.imgPath) : null;
+            // само сообщение: с фото — массивом частей (текст + image_url data URI).
+            // Несколько фото в одном сообщении некоторые API читают не полностью,
+            // но формат стандартный — как у одного фото
+            JSONArray parts = withImg ? imageParts(p.text, p.imgs) : null;
             if (parts != null) {
                 messages.put(new JSONObject().put("role", "user").put("content", parts));
             } else {
@@ -1035,7 +1044,7 @@ public class BridgeService extends Service {
                 // сам ответ — часы дописывают его в свой чат, если запрос
                 // был с часов, иначе чат появляется там по кнопке обновления
                 if (!p.chatId.isEmpty()) {
-                    PhoneChats.appendMessage(this, p.chatId, "assistant", answer, null, answerTs);
+                    PhoneChats.appendMessage(this, p.chatId, "assistant", answer, (String) null, answerTs);
                     notifyChatsChanged();
                 }
             });
@@ -1056,20 +1065,33 @@ public class BridgeService extends Service {
         }
     }
 
+    /** Фото сообщения: массив «imgs», иначе одиночное «img», иначе null. */
+    private static JSONArray messageImgs(JSONObject m) {
+        JSONArray imgs = m.optJSONArray("imgs");
+        if (imgs != null && imgs.length() > 0) return imgs;
+        String img = m.optString("img", "");
+        return img.isEmpty() ? null : new JSONArray().put(img);
+    }
+
     /**
      * Части сообщения с фото (OpenAI-совместимый vision): текст + image_url
-     * с base64 data URI — так принимают Gemini и другие OpenAI-совместимые API.
-     * null — фото не удалось прочитать.
+     * с base64 data URI на каждое фото — так принимают Gemini и другие
+     * OpenAI-совместимые API. null — ни одно фото не удалось прочитать.
      */
-    private static JSONArray imageParts(String text, String imgPath) {
+    private static JSONArray imageParts(String text, JSONArray imgPaths) {
         try {
-            String b64 = ChatImages.base64(imgPath);
-            if (b64 == null) return null;
             JSONArray parts = new JSONArray();
+            // текст идёт первым элементом: JSONArray.put(int, ...) в Android
+            // ЗАМЕНЯЕТ элемент по индексу, а не вставляет — так фото не теряются
             parts.put(new JSONObject().put("type", "text").put("text", text));
-            parts.put(new JSONObject().put("type", "image_url")
-                    .put("image_url", new JSONObject()
-                            .put("url", "data:image/jpeg;base64," + b64)));
+            for (int i = 0; imgPaths != null && i < imgPaths.length(); i++) {
+                String b64 = ChatImages.base64(imgPaths.optString(i, ""));
+                if (b64 == null) continue;
+                parts.put(new JSONObject().put("type", "image_url")
+                        .put("image_url", new JSONObject()
+                                .put("url", "data:image/jpeg;base64," + b64)));
+            }
+            if (parts.length() < 2) return null; // ни одно фото не прочиталось
             return parts;
         } catch (Throwable e) {
             return null;
@@ -1327,9 +1349,9 @@ public class BridgeService extends Service {
     }
 
     private static String clean(String s) {
-        // | * > ~ не вырезаем: нужны в формулах (R1|R2, 2*3, x>0, ~5).
-        // Markdown-мусор (_ # `) по-прежнему чистим
-        s = s.replaceAll("[_`#]", "");
+        // | * > ~ _ # не вырезаем: нужны в формулах (R1|R2, 2*3, x>0, ~5)
+        // и в обычном тексте (hashtag, snake_case). Markdown-мусор — только `
+        s = s.replaceAll("[`]", "");
         s = s.replace("\r", "");
         // пробелы схлопываем, но переносы строк сохраняем — решение по действиям многострочное
         s = s.replaceAll("[ \\t]+", " ");

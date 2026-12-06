@@ -1,0 +1,221 @@
+package com.application.watch.demo;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Страница настроек: адрес API (Base URL), модель, ключ нейросети и выбор
+ * моста к часам (Mi Fitness или Notify For Xiaomi — "bridge_app").
+ * Поля при открытии заполнены сохранёнными значениями, а если их ещё нет —
+ * тем, что зашито в коде. Всё хранится в SharedPreferences ("bridge"),
+ * BridgeService читает значения при каждом запросе, поэтому изменение
+ * действует сразу, без перезапуска сервиса.
+ * Кнопка «Проверить подключение» отправляет тестовый запрос с теми значениями,
+ * что сейчас в полях, и показывает код ответа — чтобы не ждать первой отправки
+ * с часов, чтобы узнать, что ключ неверный.
+ */
+public class SettingsActivity extends Activity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        try {
+            CrashGuard.install(this);
+            setContentView(R.layout.activity_settings);
+            SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
+            EditText urlView = findViewById(R.id.base_url);
+            EditText modelView = findViewById(R.id.model);
+            EditText keyView = findViewById(R.id.api_key);
+            urlView.setText(prefs.getString("base_url", BridgeService.DEFAULT_API_URL));
+            modelView.setText(prefs.getString("model", BridgeService.DEFAULT_MODEL));
+            keyView.setText(prefs.getString("api_key", ""));
+            final Button bridgeBtn = findViewById(R.id.btn_bridge);
+            updateBridgeLabel(bridgeBtn);
+            bridgeBtn.setOnClickListener(v -> {
+                final String[] names = {"Mi Fitness", "Notify For Xiaomi"};
+                final String[] values = {"mf", "notify"};
+                int current = "notify".equals(prefs.getString("bridge_app", "notify")) ? 1 : 0;
+                new AlertDialog.Builder(this)
+                        .setTitle("Мост к часам")
+                        .setSingleChoiceItems(names, current, (d, which) -> {
+                            prefs.edit().putString("bridge_app", values[which]).apply();
+                            updateBridgeLabel(bridgeBtn);
+                            Toast.makeText(this, "Мост: " + names[which]
+                                    + " — переподключаюсь", Toast.LENGTH_SHORT).show();
+                            BridgeService.onBridgeSettingChanged(this);
+                            d.dismiss();
+                        })
+                        .setNegativeButton("Отмена", null)
+                        .show();
+            });
+            findViewById(R.id.btn_test).setOnClickListener(v -> testConnection());
+            findViewById(R.id.save_settings).setOnClickListener(v -> {
+                String url = urlView.getText().toString().trim();
+                if (url.isEmpty()) url = BridgeService.DEFAULT_API_URL; // пустое поле — вернуть заводской адрес
+                String model = modelView.getText().toString().trim();
+                if (model.isEmpty()) model = BridgeService.DEFAULT_MODEL;
+                prefs.edit()
+                        .putString("base_url", url)
+                        .putString("model", model)
+                        .putString("api_key", keyView.getText().toString().trim())
+                        .apply();
+                Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show();
+                finish();
+            });
+            findViewById(R.id.btn_back).setOnClickListener(v -> finish()); // стрелка в шапке
+            findViewById(R.id.btn_back_bottom).setOnClickListener(v -> finish());
+            animateEntrance();
+        } catch (Throwable e) {
+            showFallbackUi(e);
+        }
+    }
+
+    /** Появление экрана: блоки всплывают по очереди сверху вниз. */
+    private void animateEntrance() {
+        try {
+            ViewGroup root = findViewById(R.id.settings_root);
+            if (root == null) return;
+            long delay = 0;
+            for (int i = 0; i < root.getChildCount(); i++) {
+                animateIn(root.getChildAt(i), delay);
+                delay += 40;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Мягкое появление вью: чуть снизу + проявление. */
+    private static void animateIn(View v, long delay) {
+        if (v == null) return;
+        try {
+            v.setAlpha(0f);
+            v.setTranslationY(14 * v.getResources().getDisplayMetrics().density);
+            v.animate().alpha(1f).translationY(0f)
+                    .setDuration(200)
+                    .setStartDelay(delay)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f))
+                    .start();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Тестовый запрос с значениями из полей: адрес + модель + ключ. */
+    private void testConnection() {
+        try {
+            final Button btn = findViewById(R.id.btn_test);
+            final String url = urlOr(urlView());
+            final String model = modelOr(modelView());
+            final String key = textOf(keyView());
+            if (key.isEmpty()) {
+                Toast.makeText(this, "Сначала введи ключ", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            btn.setEnabled(false);
+            btn.setText("Проверяю...");
+            new Thread(() -> {
+                String result;
+                int code = 0;
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("model", model);
+                    body.put("max_tokens", 5);
+                    JSONArray messages = new JSONArray();
+                    messages.put(new JSONObject().put("role", "user").put("content", "ping"));
+                    body.put("messages", messages);
+                    HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    conn.setRequestProperty("Authorization", "Bearer " + key);
+                    conn.setDoOutput(true);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                    code = conn.getResponseCode();
+                    result = code < 400
+                            ? "Подключение работает — модель " + model + " отвечает"
+                            : "Ошибка HTTP " + code + ": " + BridgeService.httpHint(code);
+                } catch (Exception e) {
+                    result = "Нет связи с сервисом: " + shortMsg(e)
+                            + ". Проверь адрес и интернет (для 403 — включи VPN)";
+                }
+                final String r = result;
+                runOnUiThread(() -> {
+                    btn.setEnabled(true);
+                    btn.setText("Проверить подключение");
+                    Toast.makeText(this, r, Toast.LENGTH_LONG).show();
+                });
+            }, "settings-test").start();
+        } catch (Throwable e) {
+            Toast.makeText(this, "Не удалось проверить: " + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private EditText urlView() {
+        return findViewById(R.id.base_url);
+    }
+
+    private void updateBridgeLabel(Button b) {
+        boolean notify = "notify".equals(getSharedPreferences("bridge", MODE_PRIVATE)
+                .getString("bridge_app", "notify"));
+        b.setText("Мост: " + (notify ? "Notify For Xiaomi" : "Mi Fitness"));
+    }
+
+    private EditText modelView() {
+        return findViewById(R.id.model);
+    }
+
+    private EditText keyView() {
+        return findViewById(R.id.api_key);
+    }
+
+    private static String textOf(EditText v) {
+        return v == null ? "" : v.getText().toString().trim();
+    }
+
+    private String urlOr(EditText v) {
+        String s = textOf(v);
+        return s.isEmpty() ? BridgeService.DEFAULT_API_URL : s;
+    }
+
+    private String modelOr(EditText v) {
+        String s = textOf(v);
+        return s.isEmpty() ? BridgeService.DEFAULT_MODEL : s;
+    }
+
+    private static String shortMsg(Throwable e) {
+        String s = String.valueOf(e.getMessage());
+        return s.isEmpty() ? e.getClass().getSimpleName()
+                : (s.length() > 120 ? s.substring(0, 120) : s);
+    }
+
+    /** Минимальный экран вместо упавшего интерфейса — никогда не бывает пустым. */
+    private void showFallbackUi(Throwable e) {
+        try {
+            TextView tv = new TextView(this);
+            tv.setTextSize(14);
+            tv.setPadding(48, 96, 48, 48);
+            tv.setText("Настройки не смогли открыться, но сервис моста продолжает работать.\n\n"
+                    + "Причина: " + e);
+            setContentView(tv);
+        } catch (Throwable ignored) {
+        }
+    }
+}

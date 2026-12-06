@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Кнопка отправки: круг — синий, когда есть что отправить; серый, когда пусто -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="true">
+        <ripple android:color="@color/ripple">
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@color/primary" />
+                </shape>
+            </item>
+        </ripple>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/secondary_container" />
+        </shape>
+    </item>
+</selector>

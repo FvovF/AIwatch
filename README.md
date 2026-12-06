@@ -6,7 +6,7 @@
 
 ## ВАЖНО: какая версия основная
 
-**Основная пара — `QwenappMF/` (телефон) + `QwenMF/` (часы)**, версия 3.0.0,
+**Основная пара — `QwenappMF/` (телефон) + `QwenMFBoost/` (часы)**, версия 3.2.1,
 пакет `com.application.watch.demo` (телефон и часы одинаковый — пара связывается
 по совпадению id). Мост: **Mi Fitness** с переключателем на **Notify For Xiaomi**
 в настройках телефона. Это единственная развиваемая версия.
@@ -18,8 +18,8 @@
 
 | Путь | Что это |
 |---|---|
-| `QwenMF/` | Quick app часов: `app.ux` (состояние, синк, wrapLines), `pages/chats` (список, вход), `pages/index` (клавиатура, отправка), `pages/detail` (экран чата) |
-| `QwenMF/src/manifest.json` | пакет `com.application.watch.demo`, features router/interconnect/storage, versionCode повышать при каждой сборке |
+| `QwenMFBoost/` | Quick app часов (бывший `QwenMF/`): `app.ux` (состояние, синк, wrapLines), `pages/chats` (список, вход), `pages/index` (клавиатура, отправка), `pages/detail` (экран чата) |
+| `QwenMFBoost/src/manifest.json` | пакет `com.application.watch.demo`, features router/interconnect/storage, versionCode повышать при каждой сборке |
 | `QwenappMF/` | Android-приложение (Java, без appcompat — MD3 руками) |
 | `QwenappMF/.../BridgeService.java` | Ядро: связь с часами, запросы к API, синк, названия чатов, ошибки |
 | `QwenappMF/.../PhoneChats.java` | Хранилище `filesDir/chats.json` (атомарная запись), tombstones удалений (SharedPreferences) |
@@ -34,8 +34,8 @@
 ## Сборка
 
 ```bash
-# часы → QwenMF/dist/*.rpk (перед установкой повышать versionCode!)
-cd QwenMF && npx aiot build
+# часы → QwenMFBoost/dist/*.rpk (перед установкой повышать versionCode!)
+cd "NOW VERSION/QwenMFBoost" && npx aiot build
 
 # телефон → QwenappMF/app/build/outputs/apk/release/app-release.apk
 cd QwenappMF && JAVA_HOME=/home/vladimir/opt/jdk17 ./gradlew assembleRelease
@@ -266,5 +266,5 @@ API по умолчанию — OpenAI-совместимый; пользова�
 - MIUI: приложению и Mi Fitness нужны Автозапуск и «Нет ограничений» батареи.
 - BootReceiver на Android 14+ может не поднять сервис из бута — поднимется
   при открытии приложения.
-- Нумерация версий: `versionName` одинаковая на обеих платформах (3.0.0),
+- Нумерация версий: `versionName` одинаковая на обеих платформах (3.2.1),
   `versionCode` свой у каждой и растёт независимо.

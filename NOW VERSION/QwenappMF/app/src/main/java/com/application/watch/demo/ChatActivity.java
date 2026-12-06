@@ -54,6 +54,7 @@ public class ChatActivity extends Activity
     private ScrollView msgScroll;
     private EditText input;
     private View bottomGlow; // рыжее свечение снизу на пустом чате
+    private boolean feedEmpty; // лента без сообщений и без ошибок/печатки
     private TextView titleView;
     private View previewRow;
     private ImageView previewImg;
@@ -564,6 +565,8 @@ public class ChatActivity extends Activity
                     : PhoneChats.find(PhoneChats.load(this), chatId);
             titleView.setText(chat == null ? "Новый чат" : chat.optString("title", "Чат"));
             JSONArray msgs = chat == null ? null : chat.optJSONArray("messages");
+            // пустая лента = нет сообщений и ничего временного (ошибки, печатка)
+            feedEmpty = (msgs == null || msgs.length() == 0) && transientErrors.isEmpty();
             if (msgs == null || msgs.length() == 0) {
                 addEmptyState();
             }
@@ -699,15 +702,15 @@ public class ChatActivity extends Activity
         }
     }
 
-    /** Свечение снизу видно, только пока чат пуст и поле ввода чисто:
+    /** Свечение снизу видно, только пока лента пуста и поле ввода чисто:
       * начало печати или сообщение в ленте его гасят. */
     private void updateGlow() {
-        boolean empty = msgBox.getChildCount() == 0
+        boolean empty = feedEmpty
                 && input.getText().toString().trim().isEmpty();
         bottomGlow.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
-    /** Пустой чат: звезда и «tg: FvovFt» по центру, как на старте Gemini. */
+    /** Пустой чат: звезда и «С чего начнем?» по центру, как на старте Gemini. */
     private void addEmptyState() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -721,7 +724,7 @@ public class ChatActivity extends Activity
         box.addView(star, starParams);
 
         TextView hello = new TextView(this);
-        hello.setText("tg: FvovFt");
+        hello.setText("С чего начнем?");
         hello.setTextSize(24);
         hello.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         hello.setTextColor(getColor(R.color.on_surface));

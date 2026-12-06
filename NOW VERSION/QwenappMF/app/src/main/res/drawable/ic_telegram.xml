@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- бумажный самолётик Telegram -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21.9,3.3L2.7,10.7c-0.9,0.35 -0.88,1.63 0.05,1.93l4.85,1.58l1.85,5.62c0.28,0.85 1.37,1.02 1.9,0.3l2.6,-3.5l4.9,3.6c0.7,0.52 1.7,0.14 1.9,-0.72l3,-14.8C24,3.7 22.9,2.9 21.9,3.3zM8.5,13.7l9.3,-6.2c0.35,-0.23 0.7,0.26 0.4,0.55l-7.6,7.1l-0.3,3.1L8.5,13.7z"/>
+</vector>

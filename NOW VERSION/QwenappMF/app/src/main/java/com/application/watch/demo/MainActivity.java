@@ -83,6 +83,15 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                     appendLog("Не удалось открыть настройки: " + e.getMessage());
                 }
             });
+            // кнопка подписки: канал в Telegram открывается в браузере/приложении
+            findViewById(R.id.btn_telegram).setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://t.me/FvovFt")));
+                } catch (Throwable e) {
+                    appendLog("Не удалось открыть Telegram: " + e.getMessage());
+                }
+            });
             findViewById(R.id.btn_open_notify).setOnClickListener(v -> openBridgeManually());
             findViewById(R.id.btn_exit).setOnClickListener(v -> stopAndExit());
             animateEntrance();

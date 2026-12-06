@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- корень — FrameLayout: свечение снизу лежит ПОД всем экраном,
+  поэтому раскладку не расталкивает -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:layout_height="match_parent">
+
+    <!-- свечение снизу вверх, видно только на пустом чате (гаснет при вводе) -->
+    <View
+        android:id="@+id/bottom_glow"
+        android:layout_width="match_parent"
+        android:layout_height="190dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_glow"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
     <!-- шапка: назад, название чата, значок списка чатов (без подложек и разделителей) -->
     <LinearLayout
@@ -111,21 +126,7 @@
             android:background="?android:attr/selectableItemBackgroundBorderless" />
     </LinearLayout>
 
-    <!-- низ экрана: рыжее свечение на пустом чате + pill-капсула ввода -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <!-- свечение снизу вверх, видно только на пустом чате (гаснет при вводе) -->
-        <View
-            android:id="@+id/bottom_glow"
-            android:layout_width="match_parent"
-            android:layout_height="190dp"
-            android:layout_gravity="bottom"
-            android:background="@drawable/bg_glow"
-            android:visibility="gone" />
-
-        <!-- белая pill-капсула ввода: скрепка, поле, круглая кнопка отправки -->
+    <!-- белая pill-капсула ввода: скрепка, поле, круглая кнопка отправки -->
         <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -181,5 +182,7 @@
             android:contentDescription="Отправить"
             android:background="@drawable/bg_send_btn" />
     </LinearLayout>
-    </FrameLayout>
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>
+
+

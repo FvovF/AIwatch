@@ -58,7 +58,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="Подпишитесь на Telegram"
+                android:text="@string/tg_subscribe"
                 android:textAllCaps="false"
                 android:textSize="11sp"
                 android:fontFamily="sans-serif-medium"
@@ -118,7 +118,7 @@
         <ImageView
             android:layout_width="22dp"
             android:layout_height="22dp"
-            android:contentDescription="Чат с ИИ"
+            android:contentDescription="@string/cd_ai_chat"
             android:src="@drawable/ic_chat"
             android:tint="@color/on_primary" />
 
@@ -126,7 +126,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
-            android:text="Открыть чат с ИИ"
+            android:text="@string/open_chat"
             android:textAllCaps="false"
             android:textSize="15sp"
             android:fontFamily="sans-serif-medium"

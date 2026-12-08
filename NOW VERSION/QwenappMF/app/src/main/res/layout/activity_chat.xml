@@ -35,7 +35,7 @@
             android:padding="11dp"
             android:src="@drawable/ic_back"
             android:tint="@color/on_surface"
-            android:contentDescription="Назад"
+            android:contentDescription="@string/back"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
 
         <TextView
@@ -44,7 +44,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="2dp"
-            android:text="Новый чат"
+            android:text="@string/new_chat"
             android:textSize="17sp"
             android:fontFamily="sans-serif-medium"
             android:textColor="@color/on_surface"
@@ -58,7 +58,7 @@
             android:padding="10dp"
             android:src="@drawable/ic_menu"
             android:tint="@color/on_surface"
-            android:contentDescription="Чаты"
+            android:contentDescription="@string/cd_chats"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
     </LinearLayout>
 
@@ -103,7 +103,7 @@
             android:maxWidth="140dp"
             android:scaleType="fitCenter"
             android:background="@drawable/bg_preview"
-            android:contentDescription="Выбранное фото" />
+            android:contentDescription="@string/cd_selected_photo" />
 
         <TextView
             android:id="@+id/preview_text"
@@ -111,7 +111,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="10dp"
-            android:text="Фото прикреплено"
+            android:text="@string/photo_attached"
             android:textSize="14sp"
             android:textColor="@color/on_surface_variant" />
 
@@ -122,7 +122,7 @@
             android:padding="9dp"
             android:src="@drawable/ic_close"
             android:tint="@color/on_surface_variant"
-            android:contentDescription="Убрать фото"
+            android:contentDescription="@string/cd_remove_photo"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
     </LinearLayout>
 
@@ -150,7 +150,7 @@
             android:padding="10dp"
             android:src="@drawable/ic_attach"
             android:tint="@color/on_surface"
-            android:contentDescription="Прикрепить фото"
+            android:contentDescription="@string/cd_attach_photo"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
 
         <EditText
@@ -179,7 +179,7 @@
             android:padding="11dp"
             android:src="@drawable/ic_send"
             android:tint="@color/send_tint"
-            android:contentDescription="Отправить"
+            android:contentDescription="@string/cd_send"
             android:background="@drawable/bg_send_btn" />
     </LinearLayout>
     </LinearLayout>

@@ -23,7 +23,7 @@
             android:padding="11dp"
             android:src="@drawable/ic_back"
             android:tint="@color/on_surface"
-            android:contentDescription="Назад"
+            android:contentDescription="@string/back"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
 
         <TextView
@@ -124,7 +124,7 @@
         android:importantForAutofill="no" />
 
     <Button
-        android:id="@+id/btn_bridge"
+        android:id="@+id/btn_lang"
         android:layout_width="match_parent"
         android:layout_height="50dp"
         android:layout_marginTop="20dp"
@@ -132,7 +132,23 @@
         android:foreground="@null"
         android:stateListAnimator="@null"
         android:elevation="0dp"
-        android:text="Мост: Mi Fitness"
+        android:text="@string/bridge_btn_mf"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.01"
+        android:textColor="@color/on_surface" />
+
+    <Button
+        android:id="@+id/btn_bridge"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_button_tonal"
+        android:foreground="@null"
+        android:stateListAnimator="@null"
+        android:elevation="0dp"
+        android:text="@string/bridge_btn_mf"
         android:textAllCaps="false"
         android:textSize="14sp"
         android:fontFamily="sans-serif-medium"
@@ -148,7 +164,7 @@
         android:foreground="@null"
         android:stateListAnimator="@null"
         android:elevation="0dp"
-        android:text="Проверить подключение"
+        android:text="@string/test_connection"
         android:textAllCaps="false"
         android:textSize="14sp"
         android:fontFamily="sans-serif-medium"

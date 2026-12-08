@@ -78,7 +78,7 @@ public final class CrashGuard {
             if (Build.VERSION.SDK_INT >= 26) {
                 // беззвучный канал — сбой и так переживается автоматически
                 NotificationChannel ch = new NotificationChannel(SILENT_CHANNEL_ID,
-                        "Технические события", NotificationManager.IMPORTANCE_LOW);
+                        L10n.str(app, R.string.ch_silent), NotificationManager.IMPORTANCE_LOW);
                 nm.createNotificationChannel(ch);
             }
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -92,10 +92,10 @@ public final class CrashGuard {
                     ? new Notification.Builder(app, SILENT_CHANNEL_ID)
                     : new Notification.Builder(app);
             b.setSmallIcon(android.R.drawable.stat_notify_error)
-                    .setContentTitle("Qwen: сбой устранён автоматически")
-                    .setContentText("Приложение продолжило работу")
+                    .setContentTitle(L10n.str(app, R.string.crash_title))
+                    .setContentText(L10n.str(app, R.string.crash_text))
                     .setStyle(new Notification.BigTextStyle().bigText(
-                            "Приложение продолжило работу.\n\nПричина: " + reason))
+                            L10n.fmt(app, R.string.crash_big, reason)))
                     .setAutoCancel(true);
             if (pi != null) b.setContentIntent(pi);
             nm.notify(CRASH_NOTIF_ID, b.build());

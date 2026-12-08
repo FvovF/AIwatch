@@ -3,7 +3,9 @@
     <list class="scroller">
       <list-item class="item send-item" type="send">
         <div class="send" onclick="onSend">
-          <text class="send-icon">→</text>
+          <!-- стрелки в шрифте часов нет (рисуется квадратом) — текстовая метка:
+            нет ввода → кнопка открывает последний чат, есть ввод → отправка -->
+          <text class="send-icon">{{ input ? 'отправить' : 'в чат' }}</text>
         </div>
       </list-item>
 
@@ -52,7 +54,7 @@
       </list-item>
 
       <list-item class="item footer-item" type="footer">
-        <text class="footer">tg @FvovFt · v56</text>
+        <text class="footer">tg @FvovFt · v57</text>
       </list-item>
     </list>
 
@@ -360,8 +362,8 @@ export default {
   align-items: center;
 }
 
-/* отправка — тональная, как кнопка «+» (новый чат): тёмно-синий контейнер,
-  знак светло-голубой. Остальные кнопки тёмные, знаки белые */
+/* отправка — тональная, как кнопка «+» (новый чат): тёмный контейнер,
+  знак белый. Остальные кнопки тёмные, знаки белые */
 .send {
   height: 54px;
   width: 130px;
@@ -378,10 +380,12 @@ export default {
   text-align: center;
 }
 
+/* текстовые метки: «отправить» длинная — размер ниже, иначе не влезает
+  в кнопку 130px (Vela длинные слова не переносит) */
 .send-icon {
-  font-size: 34px;
+  font-size: 20px;
   font-weight: bold;
-  color: #ba664a;
+  color: #ffffff;
   text-align: center;
 }
 

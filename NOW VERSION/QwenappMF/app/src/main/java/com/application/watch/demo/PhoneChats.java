@@ -263,7 +263,7 @@ public final class PhoneChats {
                 }
                 target = new JSONObject();
                 target.put("id", id);
-                target.put("title", incoming.optString("title", "Чат"));
+                target.put("title", incoming.optString("title", L10n.str(ctx, R.string.chat_default)));
                 target.put("messages", new JSONArray());
                 chats.put(target);
                 changed = true;

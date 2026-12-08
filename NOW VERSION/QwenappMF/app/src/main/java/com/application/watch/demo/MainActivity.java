@@ -30,6 +30,11 @@ import java.util.List;
  */
 public class MainActivity extends Activity implements BridgeService.UiListener {
 
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(L10n.wrap(base));
+    }
+
     private static boolean btPrompted = false;
 
     /** Какой мост выбран в настройках ("bridge_app"): notify (по умолчанию) или mf. */
@@ -73,14 +78,14 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                 try {
                     startActivity(new Intent(this, ChatActivity.class));
                 } catch (Throwable e) {
-                    appendLog("Не удалось открыть чат: " + e.getMessage());
+                    appendLog(getString(R.string.err_open_chat, e.getMessage()));
                 }
             });
             findViewById(R.id.btn_settings).setOnClickListener(v -> {
                 try {
                     startActivity(new Intent(this, SettingsActivity.class));
                 } catch (Throwable e) {
-                    appendLog("Не удалось открыть настройки: " + e.getMessage());
+                    appendLog(getString(R.string.err_open_settings, e.getMessage()));
                 }
             });
             // кнопка подписки: канал в Telegram открывается в браузере/приложении
@@ -89,7 +94,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                     startActivity(new Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://t.me/FvovFt")));
                 } catch (Throwable e) {
-                    appendLog("Не удалось открыть Telegram: " + e.getMessage());
+                    appendLog(getString(R.string.err_open_tg, e.getMessage()));
                 }
             });
             findViewById(R.id.btn_open_notify).setOnClickListener(v -> openBridgeManually());
@@ -107,9 +112,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         } catch (Throwable ignored) {
         }
         // «tg @FvovFt» и повтор логов добавляются в onStart — здесь они не нужны
-        appendLog("Напоминание: " + bridgeName(this)
-                + " (смена моста — в Настройках) должен работать в фоне, "
-                + "иначе сообщения не пересылаются. Открой его и разреши автозапуск.");
+        appendLog(getString(R.string.log_reminder, bridgeName(this)));
     }
 
     /** Минимальный экран вместо упавшего интерфейса — никогда не бывает пустым. */
@@ -118,8 +121,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             TextView tv = new TextView(this);
             tv.setTextSize(14);
             tv.setPadding(48, 96, 48, 48);
-            tv.setText("Интерфейс не смог открыться, но сервис моста продолжает работать.\n\n"
-                    + "Причина: " + e);
+            tv.setText(getString(R.string.main_fallback, e));
             setContentView(tv);
         } catch (Throwable ignored) {
         }
@@ -135,7 +137,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             String crash = getSharedPreferences("bridge", MODE_PRIVATE)
                     .getString("last_crash", null);
             if (crash != null) {
-                appendLog("Последнее падение:\n" + crash);
+                appendLog(getString(R.string.log_last_crash, crash));
                 getSharedPreferences("bridge", MODE_PRIVATE).edit().remove("last_crash").apply();
             }
         } catch (Throwable ignored) {
@@ -155,7 +157,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     /** Подпись кнопки запуска моста: показываем выбранный в Настройках мост. */
     private void updateBridgeButton() {
         TextView label = findViewById(R.id.btn_open_notify_text);
-        if (label != null) label.setText("Открыть " + bridgeName(this));
+        if (label != null) label.setText(getString(R.string.open_bridge_fmt, bridgeName(this)));
     }
 
     /** Появление главного экрана: блоки всплывают по очереди сверху вниз. */
@@ -196,7 +198,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
             else startService(i);
         } catch (Exception e) {
-            appendLog("Не удалось запустить сервис: " + e.getMessage());
+            appendLog(getString(R.string.err_start_service, e.getMessage()));
         }
     }
 
@@ -257,9 +259,9 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     private void refreshLocalStatus() {
         if (statusView == null) return; // запасной экран — статус показывать некуда
         if (!isBluetoothEnabled()) {
-            applyStatus("Bluetooth не включен — включите Bluetooth");
+            applyStatus(getString(R.string.status_bt_off));
         } else if (!isBridgeInstalled()) {
-            applyStatus(bridgeName(this) + " не установлен");
+            applyStatus(getString(R.string.status_bridge_not_installed_fmt, bridgeName(this)));
         } else {
             applyStatus(translate(BridgeService.currentStatus()));
         }
@@ -292,12 +294,12 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
 
     /** Человекопонятный статус вместо технического ответа сервиса. */
     private String translate(String s) {
-        if (s == null || s.isEmpty()) return "Ищу часы...";
+        if (s == null || s.isEmpty()) return getString(R.string.status_searching);
         String name = bridgeName(this);
-        if (s.startsWith("Сервис часов не отвечает")
-                || s.startsWith("Нет связи с сервисом")
-                || s.startsWith(name + " не установлен")) {
-            return name + " не запущен — откройте его";
+        if (s.startsWith(getString(R.string.status_service_no_answer))
+                || s.startsWith(getString(R.string.status_no_service))
+                || s.startsWith(getString(R.string.status_bridge_not_installed_fmt, name))) {
+            return getString(R.string.status_not_running_fmt, name);
         }
         return s;
     }
@@ -306,13 +308,16 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     private void applyStatus(String s) {
         if (statusView == null || dotView == null) return; // запасной экран
         statusView.setText(s);
-        if (s.startsWith("Часы подключены")) {
+        // сравнение с теми же ресурсами, которыми сервис формирует статус
+        boolean ok = s.startsWith(getString(R.string.status_connected));
+        boolean error = s.startsWith(getString(R.string.status_bt_off))
+                || s.startsWith(getString(R.string.status_no_service))
+                || s.startsWith(getString(R.string.status_service_no_answer))
+                || s.startsWith(getString(R.string.status_not_connected))
+                || s.contains(bridgeName(this));
+        if (ok) {
             dotView.setBackgroundResource(R.drawable.bg_dot_ok);
-        } else if (s.startsWith("Bluetooth")
-                || s.startsWith("Mi Fitness")
-                || s.startsWith("Notify")
-                || s.startsWith("Сервис")
-                || s.startsWith("Нет")) {
+        } else if (error) {
             dotView.setBackgroundResource(R.drawable.bg_dot_error);
         } else {
             dotView.setBackgroundResource(R.drawable.bg_dot);
@@ -329,13 +334,13 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                 if (i != null) break;
             }
             if (i == null) {
-                appendLog(bridgeName(this) + " не установлен — установите его, чтобы подключить часы");
+                appendLog(getString(R.string.log_bridge_not_installed, bridgeName(this)));
                 return;
             }
-            appendLog("Открываю " + bridgeName(this) + " — подключите там часы");
+            appendLog(getString(R.string.log_opening_bridge, bridgeName(this)));
             startActivity(i);
         } catch (Throwable e) {
-            appendLog("Не удалось открыть Mi Fitness");
+            appendLog(getString(R.string.err_open_bridge));
         }
     }
 
@@ -350,9 +355,9 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             // если Bluetooth выключен или Mi Fitness не установлен — локальная
             // проверка важнее ответа сервиса
             if (!isBluetoothEnabled()) {
-                applyStatus("Bluetooth не включен — включите Bluetooth");
+                applyStatus(getString(R.string.status_bt_off));
             } else if (!isBridgeInstalled()) {
-                applyStatus(bridgeName(this) + " не установлен");
+                applyStatus(getString(R.string.status_bridge_not_installed_fmt, bridgeName(this)));
             } else {
                 applyStatus(translate(status));
             }

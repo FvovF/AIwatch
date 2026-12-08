@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AIWatch</string>
+    <string name="app_subtitle">AI for watches</string>
+    <string name="key_label">API key</string>
+    <string name="key_hint">Enter the AI API key</string>
+    <string name="settings">Settings</string>
+    <string name="base_url_label">Base URL</string>
+    <string name="base_url_hint">AI API address</string>
+    <string name="model_label">Model</string>
+    <string name="model_hint">AI model name</string>
+    <string name="save_settings">Save</string>
+    <string name="back">Back</string>
+    <string name="settings_saved">Settings saved</string>
+    <string name="open_notify">Open Mi Fitness</string>
+    <string name="exit_stop">Stop and exit</string>
+    <string name="log_label">Log</string>
+
+    <!-- main screen -->
+    <string name="tg_subscribe">Subscribe on Telegram</string>
+    <string name="open_chat">Open AI chat</string>
+    <string name="cd_ai_chat">AI chat</string>
+    <string name="open_bridge_fmt">Open %1$s</string>
+    <string name="err_open_chat">Failed to open the chat: %1$s</string>
+    <string name="err_open_settings">Failed to open settings: %1$s</string>
+    <string name="err_open_tg">Failed to open Telegram: %1$s</string>
+    <string name="err_start_service">Failed to start the service: %1$s</string>
+    <string name="err_open_bridge">Failed to open Mi Fitness</string>
+    <string name="log_reminder">Reminder: %1$s (change it in Settings) must run in the background, otherwise messages are not forwarded. Open it and allow autostart.</string>
+    <string name="log_last_crash">Last crash:\n%1$s</string>
+    <string name="log_bridge_not_installed">%1$s is not installed — install it to connect the watch</string>
+    <string name="log_opening_bridge">Opening %1$s — connect the watch there</string>
+    <string name="main_fallback">The UI failed to open, but the bridge service keeps running.\n\nReason: %1$s</string>
+
+    <!-- connection statuses -->
+    <string name="status_searching">Looking for the watch…</string>
+    <string name="status_bt_off">Bluetooth is off — turn it on to connect the watch</string>
+    <string name="status_no_service">No connection to the watch service</string>
+    <string name="status_service_no_answer">The watch service is not responding</string>
+    <string name="status_bridge_not_installed_fmt">%1$s is not installed</string>
+    <string name="status_not_running_fmt">%1$s is not running — open it</string>
+    <string name="status_not_connected">Watch not connected</string>
+    <string name="status_not_connected_open_fmt">Watch not connected. Open %1$s and connect the watch</string>
+    <string name="status_not_connected_wait">Watch not connected. Waiting…</string>
+    <string name="status_connected">Watch connected</string>
+
+    <!-- settings -->
+    <string name="lang_label">Language</string>
+    <string name="lang_btn_fmt">Language: %1$s</string>
+    <string name="lang_ru">Русский</string>
+    <string name="lang_en">English</string>
+    <string name="bridge_title">Bridge to the watch</string>
+    <string name="bridge_btn_fmt">Bridge: %1$s</string>
+    <string name="bridge_btn_mf">Bridge: Mi Fitness</string>
+    <string name="bridge_switched">Bridge: %1$s — reconnecting</string>
+    <string name="test_connection">Test connection</string>
+    <string name="testing">Testing…</string>
+    <string name="enter_key_first">Enter the API key first</string>
+    <string name="test_ok">Connection works — model %1$s responds</string>
+    <string name="test_http_err">HTTP error %1$d: %2$s</string>
+    <string name="test_no_service">No connection to the service: %1$s. Check the address and internet (for 403 — use a VPN)</string>
+    <string name="test_failed">Test failed: %1$s</string>
+    <string name="settings_fallback">Settings failed to open, but the bridge service keeps running.\n\nReason: %1$s</string>
+
+    <!-- chat -->
+    <string name="chats">Chats</string>
+    <string name="new_chat">New chat</string>
+    <string name="all">All</string>
+    <string name="delete_chat">Delete chat…</string>
+    <string name="chat_default">Chat</string>
+    <string name="photo_attached">Photo attached</string>
+    <string name="photos_count">Photos: %1$d</string>
+    <string name="delete_which_chat">Which chat to delete?</string>
+    <string name="no_chats">No chats</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_confirm">Delete chat \"%1$s\"? It will disappear on the watch after sync.</string>
+    <string name="chats_limit">Chat limit</string>
+    <string name="chats_limit_msg">Chat \"%1$s\" will be deleted. Continue?</string>
+    <string name="max_len">Maximum %1$d characters</string>
+    <string name="hello_empty">Where shall we start?</string>
+    <string name="photo">Photo</string>
+    <string name="take_photo">Take photo</string>
+    <string name="from_gallery">From gallery</string>
+    <string name="pick_photo">Choose photo</string>
+    <string name="camera_not_found">Camera not found</string>
+    <string name="photo_unavailable">Photo file is unavailable</string>
+    <string name="err_open_list">Failed to open the list: %1$s</string>
+    <string name="err_pick_photo">Failed to open photo picker: %1$s</string>
+    <string name="err_start_camera">Failed to start the camera: %1$s</string>
+    <string name="err_open_gallery">Failed to open the gallery: %1$s</string>
+    <string name="err_read_photos">Failed to read photos: %1$d</string>
+    <string name="err_photo">Photo error: %1$s</string>
+    <string name="err_process_photo">Failed to process the photo</string>
+    <string name="err_send">Failed to send: %1$s</string>
+    <string name="err_show_photo">Failed to open the photo: %1$s</string>
+
+    <!-- accessibility labels -->
+    <string name="cd_close">Close</string>
+    <string name="cd_new_chat">New chat</string>
+    <string name="cd_delete_chat">Delete chat</string>
+    <string name="cd_chats">Chats</string>
+    <string name="cd_selected_photo">Selected photo</string>
+    <string name="cd_remove_photo">Remove photo</string>
+    <string name="cd_attach_photo">Attach photo</string>
+    <string name="cd_send">Send</string>
+
+    <!-- log and service -->
+    <string name="log_started">Bridge started, looking for the watch…</string>
+    <string name="log_tip_autostart">Tip: on Xiaomi/MIUI allow autostart for this app and set \'No restrictions\' in battery saver</string>
+    <string name="log_watch_requested_sync">Watch requested sync — sending chats: %1$d</string>
+    <string name="log_chat_update_failed">Failed to send chat update: %1$s</string>
+    <string name="log_sdk_none">bridge SDK: not created</string>
+    <string name="log_sdk_info">bridge SDK: package=%1$s, bind=%2$s</string>
+    <string name="log_nodes_denied">getConnectedNodes failed: %1$s</string>
+    <string name="log_poll_error">Watch poll error: %1$s</string>
+    <string name="log_problem">Problem: %1$s</string>
+    <string name="log_show_notif_failed">Failed to show the notification: %1$s</string>
+    <string name="log_watch_disconnected">Watch disconnected</string>
+    <string name="log_connected_device">Connected device: %1$s</string>
+    <string name="watch_word">the watch</string>
+    <string name="log_channel_check">Checking the watch channel (%1$d/%2$d) — restarting the Mi Fitness connection</string>
+    <string name="log_rebind_failed">Failed to restart the connection: %1$s</string>
+    <string name="log_relisten">Re-subscribing to messages (30 s after connect)</string>
+    <string name="log_subscribe_error">Watch subscription error: %1$s</string>
+    <string name="log_notify_no_auth">Notify bridge — subscribing without authorization</string>
+    <string name="log_perm_granted">Watch access granted</string>
+    <string name="log_perm_denied">Permission not granted — trying to subscribe without it</string>
+    <string name="log_perm_unsupported">Permission request unsupported — trying to subscribe without it</string>
+    <string name="log_perm_stuck">Permission request stuck — subscribing without it</string>
+    <string name="log_auth_error">Watch authorization error: %1$s</string>
+    <string name="log_listening">Listening for messages from the watch</string>
+    <string name="log_already_registered">Listener already registered — continuing</string>
+    <string name="log_subscribe_failed">Failed to subscribe: %1$s</string>
+    <string name="log_watch_msg">Watch → %1$s</string>
+    <string name="log_bad_format">Bad format: %1$s</string>
+    <string name="log_title_failed_http">Chat title failed: HTTP %1$d</string>
+    <string name="log_title">Chat title: %1$s</string>
+    <string name="log_title_failed">Failed to generate a chat title: %1$s</string>
+    <string name="log_title_send_failed">Failed to send the chat title: %1$s</string>
+    <string name="log_no_api_key">API key not entered — open the app and enter the key in settings</string>
+    <string name="log_net_timeout">No internet for too long, request cancelled: %1$s</string>
+    <string name="log_queued">No internet — request queued (attempt %1$d)</string>
+    <string name="log_img_request">Request with photos (%1$d): %2$d KB</string>
+    <string name="log_http_retry">HTTP %1$d — retrying in 3 s</string>
+    <string name="log_ai_answer">AI ← %1$s</string>
+    <string name="log_ai_error">AI request error: %1$s</string>
+    <string name="log_sent_watch">Sent to watch: %1$s</string>
+    <string name="log_send_watch_failed">Not sent to watch: %1$s</string>
+    <string name="log_stashed">Watch offline — saved, will send later</string>
+    <string name="log_stashed_answer">Watch offline — answer saved, will send later</string>
+    <string name="log_sync_request_failed">Failed to request sync: %1$s</string>
+    <string name="log_delete_failed">Failed to report chat deletion: %1$s</string>
+    <string name="log_net_watch_failed">Failed to watch the network: %1$s</string>
+
+    <!-- watch messages / error hints -->
+    <string name="w_no_api_key">No API key. Open the app on the phone and enter it in settings</string>
+    <string name="p_no_api_key">No API key — enter it in the phone settings</string>
+    <string name="no_internet_phone">No internet on the phone</string>
+    <string name="w_no_internet_later">No internet on the phone. I\'ll reply later</string>
+    <string name="no_answer">No answer from the AI</string>
+    <string name="hint_401">Wrong API key. Open the app on the phone and check it in settings</string>
+    <string name="hint_400">Request not accepted. If it was a photo — the model may not accept photos. Check the model in settings</string>
+    <string name="hint_429">The AI service is overloaded. Wait a bit and try again</string>
+    <string name="hint_402">AI service quota exhausted. Check the account on the phone</string>
+    <string name="hint_default">AI service error. Turn on a VPN on the phone and try again</string>
+
+    <!-- notifications and channels -->
+    <string name="ch_alerts">Connection problems</string>
+    <string name="ch_alerts_desc">Notifies when the watch is not connected</string>
+    <string name="ch_bridge">Watch ↔ AI bridge</string>
+    <string name="notif_foreground">Running in the background</string>
+    <string name="alert_bt_title">Bluetooth is off</string>
+    <string name="alert_bt_text">Turn on Bluetooth — the watch cannot connect without it</string>
+    <string name="alert_not_found_title">%1$s not found</string>
+    <string name="alert_install_text">Install %1$s — it links the phone and the watch</string>
+    <string name="alert_not_connected_text">Open %1$s and connect the watch. If that doesn\'t help — make sure Bluetooth is on</string>
+    <string name="ch_silent">Technical events</string>
+    <string name="crash_title">Qwen: crash recovered automatically</string>
+    <string name="crash_text">The app kept running</string>
+    <string name="crash_big">The app kept running.\n\nReason: %1$s</string>
+</resources>

@@ -22,7 +22,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Чаты"
+            android:text="@string/chats"
             android:textSize="20sp"
             android:fontFamily="sans-serif-medium"
             android:textColor="@color/on_surface" />
@@ -34,7 +34,7 @@
             android:padding="9dp"
             android:src="@drawable/ic_close"
             android:tint="@color/on_surface_variant"
-            android:contentDescription="Закрыть"
+            android:contentDescription="@string/cd_close"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
     </LinearLayout>
 
@@ -65,7 +65,7 @@
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:contentDescription="Новый чат"
+                    android:contentDescription="@string/cd_new_chat"
                     android:src="@drawable/ic_edit"
                     android:tint="@color/on_surface" />
 
@@ -73,7 +73,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="14dp"
-                    android:text="Новый чат"
+                    android:text="@string/new_chat"
                     android:textSize="15sp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="@color/on_surface" />
@@ -85,7 +85,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:layout_marginBottom="4dp"
-                android:text="Все"
+                android:text="@string/all"
                 android:textSize="13sp"
                 android:textColor="@color/on_surface_variant" />
         </LinearLayout>
@@ -105,7 +105,7 @@
         <ImageView
             android:layout_width="20dp"
             android:layout_height="20dp"
-            android:contentDescription="Удалить чат"
+            android:contentDescription="@string/cd_delete_chat"
             android:src="@drawable/ic_delete"
             android:tint="@color/error" />
 
@@ -113,7 +113,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
-            android:text="Удалить чат…"
+            android:text="@string/delete_chat"
             android:textSize="15sp"
             android:textColor="@color/error" />
     </LinearLayout>

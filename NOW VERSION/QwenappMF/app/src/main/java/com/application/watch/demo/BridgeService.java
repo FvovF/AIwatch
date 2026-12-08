@@ -62,7 +62,7 @@ public class BridgeService extends Service {
     // "model" / "api_key"). Здесь только заводские значения по умолчанию.
     static final String DEFAULT_API_URL = "https://api.groq.com/openai/v1/chat/completions";
     static final String DEFAULT_MODEL = "qwen/qwen3.8-27b";
-    private static final String SYSTEM_PROMPT =
+    private static final String PROMPT_RU =
             "Отвечай на русском языке (или на языке вопроса). Ответы читают на крошечном экране "
             + "часов — отвечай максимально коротко и по делу, без вступлений, воды и повторов "
             + "вопроса. На обычный вопрос — одно короткое предложение, максимум два; списки и "
@@ -82,6 +82,29 @@ public class BridgeService extends Service {
             + "рассказ, эссе) — пиши полноценно, как требует задание. Пиши только обычным "
             + "текстом: без markdown, звёздочек-выделений, решёток, подчёркиваний, кавычек, "
             + "стрелок, эмодзи.";
+    private static final String PROMPT_EN =
+            "Answer in English (or in the language of the question). The answers are read on a "
+            + "tiny watch screen — keep them as short and to the point as possible: no "
+            + "introductions, filler or repeating the question. For a regular question — one "
+            + "short sentence, two at most; lists and enumerations only if asked. If given a "
+            + "math example, equation or problem — first a line «Answer:» with the result, "
+            + "then the solution like at school: only steps with arithmetic, numbered 1), 2), "
+            + "3), no verbal explanations. For a physics problem — short, as in a notebook: a "
+            + "«Given:» line with one quantity per line, a «Find:» line, a «SI:» line (if "
+            + "nothing to convert — «no conversion»), a «Solution:» line — formula, "
+            + "substitution of numbers, result, no verbal explanations, and an «Answer:» line "
+            + "with units. Use * for multiplication. Write the square root as √: for a short "
+            + "number or a single variable under it — simply √49 or √x; for a longer "
+            + "expression — the root sign and the expression in brackets, e.g. √(x + 1). "
+            + "Other special characters do not render on a watch screen — replace: ≈ with ~, "
+            + "≤ with <=, ≥ with >=, ≠ with <>, × and · with *, ÷ with /, π with «pi», "
+            + "° with «deg». For a creative or lengthy task (essay, story, composition) — "
+            + "write it in full as the task requires. Use plain text only: no markdown, "
+            + "asterisks, hashes, underscores, quotes, arrows or emoji.";
+    /** Системный промпт по выбранному в настройках языку ("lang": ru/en). */
+    private String systemPrompt() {
+        return "en".equals(L10n.lang(this)) ? PROMPT_EN : PROMPT_RU;
+    }
 
     private static final String CHANNEL_ID = "bridge";
     private static final int NOTIF_ID = 1;
@@ -107,6 +130,15 @@ public class BridgeService extends Service {
 
     private static String bridgeName(Context ctx) {
         return notifyBridge(ctx) ? "Notify For Xiaomi" : "Mi Fitness";
+    }
+
+    /** Строки на выбранном в настройках языке (см. L10n). */
+    private String str(int id) {
+        return L10n.str(this, id);
+    }
+
+    private String fmtStr(int id, Object... args) {
+        return L10n.fmt(this, id, args);
     }
     /** Чтобы уведомления не заваливали шторку — не чаще раза в 10 минут. */
     private static final long ALERT_COOLDOWN_MS = 10 * 60 * 1000L;
@@ -239,8 +271,8 @@ public class BridgeService extends Service {
                 return;
             }
         }
-        log("Мост запущен, ищу часы...");
-        log("Совет: на Xiaomi/MiUI разреши этому приложению Автозапуск и поставь 'Нет ограничений' в экономии батареи");
+        log(str(R.string.log_started));
+        log(str(R.string.log_tip_autostart));
         // фото-файлы, оставшиеся от удалённых чатов и обрезанной истории
         new Thread(() -> PhoneChats.cleanupImages(this), "img-cleanup").start();
         main.post(pollNodes);
@@ -358,7 +390,7 @@ public class BridgeService extends Service {
             main.postDelayed(() -> sendChatDeleted(id), delay);
             delay += 400;
         }
-        log("Часы запросили синхронизацию — отправляю чаты: " + chats.length());
+        log(fmtStr(R.string.log_watch_requested_sync, chats.length()));
     }
 
     /** Обновление одного чата на часы: последние 10 сообщений, текст подрезан. */
@@ -391,7 +423,7 @@ public class BridgeService extends Service {
             Wearable.getMessageApi(this).sendMessage(currentNode,
                     payload.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Throwable e) {
-            log("Не удалось отправить обновление чата: " + e);
+            log(fmtStr(R.string.log_chat_update_failed, e));
         }
     }
 
@@ -403,8 +435,8 @@ public class BridgeService extends Service {
             // диагностика выбора моста: в журнал только при изменении
             try {
                 com.xiaomi.xms.wearable.d sdk = com.xiaomi.xms.wearable.d.b;
-                String info = sdk == null ? "мост SDK: не создан"
-                        : "мост SDK: пакет=" + sdk.chosenPkg + ", привязка=" + sdk.bindOk;
+                String info = sdk == null ? str(R.string.log_sdk_none)
+                        : fmtStr(R.string.log_sdk_info, sdk.chosenPkg, sdk.bindOk);
                 if (!info.equals(lastSdkInfo)) {
                     lastSdkInfo = info;
                     log(info);
@@ -417,15 +449,15 @@ public class BridgeService extends Service {
                 Wearable.getNodeApi(BridgeService.this).getConnectedNodes()
                         .addOnSuccessListener(nodes -> main.post(() -> onNodes(nodes)))
                         .addOnFailureListener(e -> main.post(() -> {
-                            setStatus("Нет связи с сервисом часов");
-                            log("getConnectedNodes отказ: " + e);
+                            setStatus(str(R.string.status_no_service));
+                            log(fmtStr(R.string.log_nodes_denied, e));
                             diagnoseWatchLink();
                             pollLater();
                         }));
             } catch (Throwable e) {
                 // исключение опроса — в журнал: по нему видна точная причина
-                log("Ошибка опроса часов: " + e);
-                setStatus("Сервис часов не отвечает");
+                log(fmtStr(R.string.log_poll_error, e));
+                setStatus(str(R.string.status_service_no_answer));
                 diagnoseWatchLink();
                 pollLater();
             }
@@ -459,25 +491,24 @@ public class BridgeService extends Service {
     /** Часы найти не удалось — разбираемся, что именно не так, и сообщаем уведомлением. */
     private void diagnoseWatchLink() {
         if (!isBluetoothEnabled()) {
-            setStatus("Bluetooth выключен — включите его, чтобы подключить часы");
-            showAlert(ALERT_BT_ID, "Bluetooth выключен",
-                    "Включите Bluetooth — без него часы не подключатся",
+            setStatus(str(R.string.status_bt_off));
+            showAlert(ALERT_BT_ID, str(R.string.alert_bt_title),
+                    str(R.string.alert_bt_text),
                     pendingFor(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
             return;
         }
         if (!isBridgeInstalled()) {
             String name = bridgeName(this);
-            setStatus(name + " не установлен");
-            showAlert(ALERT_NOTIFY_ID, name + " не найден",
-                    "Установите " + name + " — он связывает телефон с часами",
+            setStatus(fmtStr(R.string.status_bridge_not_installed_fmt, name));
+            showAlert(ALERT_NOTIFY_ID, fmtStr(R.string.alert_not_found_title, name),
+                    fmtStr(R.string.alert_install_text, name),
                     pendingFor(new Intent(this, MainActivity.class)));
             return;
         }
         String name = bridgeName(this);
-        setStatus("Часы не подключены. Откройте " + name + " и подключите часы");
-        showAlert(ALERT_NOTIFY_ID, "Часы не подключены",
-                "Откройте " + name + " и подключите часы. "
-                        + "Если не помогает — проверьте, что Bluetooth включён",
+        setStatus(fmtStr(R.string.status_not_connected_open_fmt, name));
+        showAlert(ALERT_NOTIFY_ID, str(R.string.status_not_connected),
+                fmtStr(R.string.alert_not_connected_text, name),
                 pendingFor(openBridgeIntent()));
     }
 
@@ -530,8 +561,8 @@ public class BridgeService extends Service {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) {
                 NotificationChannel ch = new NotificationChannel(ALERT_CHANNEL_ID,
-                        "Проблемы подключения", NotificationManager.IMPORTANCE_DEFAULT);
-                ch.setDescription("Сообщает, если часы не подключены");
+                        str(R.string.ch_alerts), NotificationManager.IMPORTANCE_DEFAULT);
+                ch.setDescription(str(R.string.ch_alerts_desc));
                 nm.createNotificationChannel(ch);
             }
         }
@@ -541,7 +572,7 @@ public class BridgeService extends Service {
         // пока пользователь смотрит на экран приложения, причина и так видна
         // в статусе на главном экране — уведомление не нужно
         if (ui != null) {
-            log("Проблема: " + title);
+            log(fmtStr(R.string.log_problem, title));
             return;
         }
         // уведомление не чаще раза в ALERT_COOLDOWN_MS на каждый тип проблемы
@@ -564,11 +595,11 @@ public class BridgeService extends Service {
             if (pi != null) b.setContentIntent(pi);
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(notifId, b.build());
-            log("Проблема: " + title);
+            log(fmtStr(R.string.log_problem, title));
         } catch (Throwable e) {
             // нет разрешения на уведомления или ещё что-то — в шторку не попадёт,
             // но статус и лог покажут причину на главном экране
-            log("Не удалось показать уведомление: " + e);
+            log(fmtStr(R.string.log_show_notif_failed, e));
         }
     }
 
@@ -577,14 +608,14 @@ public class BridgeService extends Service {
                 ? null : nodes.get(0).id;
         if (id == null) {
             if (currentNode != null) {
-                log("Часы отключились");
+                log(str(R.string.log_watch_disconnected));
                 currentNode = null;
             }
             cancelRelisten();
             // даём пару секунд на соединение, прежде чем пугать уведомлением
             emptyPolls++;
             if (emptyPolls >= 2) diagnoseWatchLink();
-            else setStatus("Часы не подключены. Жду...");
+            else setStatus(str(R.string.status_not_connected_wait));
             pollLater();
             return;
         }
@@ -593,8 +624,9 @@ public class BridgeService extends Service {
         currentNode = id;
         if (!sameNode) {
             // id может быть пустым — это нормальный режим этой версии Mi Fitness
-            setStatus("Часы подключены");
-            log("Подключено устройство: " + (id.trim().isEmpty() ? "часы" : id));
+            setStatus(str(R.string.status_connected));
+            log(fmtStr(R.string.log_connected_device,
+                    id.trim().isEmpty() ? str(R.string.watch_word) : id));
             startListening();
             // Mi Fitness мог только что подняться и ещё не соединиться с часами —
             // переподписываемся через 30 секунд, когда он точно готов
@@ -611,8 +643,7 @@ public class BridgeService extends Service {
                 placeholderSince = now;
                 if (rebindTries < MAX_REBINDS) {
                     rebindTries++;
-                    log("Проверяю канал с часами (" + rebindTries + "/" + MAX_REBINDS
-                            + ") — перезапускаю соединение с Mi Fitness");
+                    log(fmtStr(R.string.log_channel_check, rebindTries, MAX_REBINDS));
                     rebindClient();
                 }
             }
@@ -644,7 +675,7 @@ public class BridgeService extends Service {
                 main.post(pollNodes);
             });
         } catch (Throwable e) {
-            log("Не удалось перезапустить соединение: " + e);
+            log(fmtStr(R.string.log_rebind_failed, e));
         }
     }
 
@@ -654,7 +685,7 @@ public class BridgeService extends Service {
         relisten = () -> {
             relisten = null;
             if (currentNode == null) return;
-            log("Переподписываюсь на сообщения (30 сек после подключения)");
+            log(str(R.string.log_relisten));
             startListening();
         };
         main.postDelayed(relisten, 30000);
@@ -681,7 +712,7 @@ public class BridgeService extends Service {
                     .addOnFailureListener(e -> main.post(() -> registerListener(node, listener)));
         } catch (Throwable e) {
             // сервис часов мог умереть прямо между вызовами
-            log("Ошибка подписки на часы: " + e);
+            log(fmtStr(R.string.log_subscribe_error, e));
             currentNode = null;
         }
     }
@@ -698,7 +729,7 @@ public class BridgeService extends Service {
         } catch (Throwable ignored) {
         }
         if (chosen.startsWith("com.mc.")) {
-            log("Мост Notify — подписываюсь без авторизации");
+            log(str(R.string.log_notify_no_auth));
             registerListenerAfterAuth(node, listener);
             return;
         }
@@ -709,24 +740,24 @@ public class BridgeService extends Service {
                         if (settled[0]) return;
                         settled[0] = true;
                         boolean granted = perms != null && perms.length > 0;
-                        log(granted ? "Доступ к часам разрешён"
-                                : "Разрешение не выдано — пробую подписаться без него");
+                        log(granted ? str(R.string.log_perm_granted)
+                                : str(R.string.log_perm_denied));
                         registerListenerAfterAuth(node, listener);
                     }))
                     .addOnFailureListener(e -> main.post(() -> {
                         if (settled[0]) return;
                         settled[0] = true;
-                        log("Запрос разрешения не поддержан — пробую подписаться без него");
+                        log(str(R.string.log_perm_unsupported));
                         registerListenerAfterAuth(node, listener);
                     }));
             main.postDelayed(() -> {
                 if (settled[0]) return;
                 settled[0] = true;
-                log("Запрос разрешения завис — подписываюсь без него");
+                log(str(R.string.log_perm_stuck));
                 registerListenerAfterAuth(node, listener);
             }, 2000);
         } catch (Throwable e) {
-            log("Ошибка авторизации на часах: " + e);
+            log(fmtStr(R.string.log_auth_error, e));
             registerListenerAfterAuth(node, listener);
         }
     }
@@ -736,7 +767,7 @@ public class BridgeService extends Service {
         try {
             Wearable.getMessageApi(this).addListener(node, listener)
                     .addOnSuccessListener(aVoid -> main.post(() -> {
-                        log("Слушаю сообщения с часов");
+                        log(str(R.string.log_listening));
                         drainOutbox();
                         sendDeletionsToWatch();
                         requestSyncFromWatch();
@@ -745,24 +776,24 @@ public class BridgeService extends Service {
                         String msg = String.valueOf(e.getMessage());
                         if (msg.contains("registered")) {
                             // слушатель и так стоит — это не ошибка
-                            log("Слушатель уже зарегистрирован — продолжаю");
+                            log(str(R.string.log_already_registered));
                             drainOutbox();
                             sendDeletionsToWatch();
                             requestSyncFromWatch();
                             return;
                         }
-                        log("Не удалось подписаться: " + e.getMessage());
+                        log(fmtStr(R.string.log_subscribe_failed, e.getMessage()));
                         currentNode = null;
                     }));
         } catch (Throwable e) {
-            log("Ошибка подписки на часы: " + e);
+            log(fmtStr(R.string.log_subscribe_error, e));
             currentNode = null;
         }
     }
 
     private void onWatchMessage(String raw) {
         everWorked = true; // сообщение дошло — канал с часами точно живой
-        log("Часы → " + raw);
+        log(fmtStr(R.string.log_watch_msg, raw));
         try {
             JSONObject obj = new JSONObject(raw);
             // канал может обернуть объект в поле data — достаём вложенный JSON
@@ -794,7 +825,7 @@ public class BridgeService extends Service {
             handleQuery(text, null, obj.optLong("ts", 0),
                     obj.optJSONArray("history"), obj.optString("chatId", ""));
         } catch (Exception e) {
-            log("Бад формат: " + raw);
+            log(fmtStr(R.string.log_bad_format, raw));
         }
     }
 
@@ -873,7 +904,7 @@ public class BridgeService extends Service {
             int code = conn.getResponseCode();
             String resp = readAll(code < 400 ? conn.getInputStream() : conn.getErrorStream());
             if (code >= 400) {
-                log("Название чата не придумалось: HTTP " + code);
+                log(fmtStr(R.string.log_title_failed_http, code));
                 return;
             }
             String title = clean(new JSONObject(resp)
@@ -883,14 +914,14 @@ public class BridgeService extends Service {
             if (title.length() > 24) title = title.substring(0, 24).trim();
             if (title.isEmpty()) return;
             final String t = title;
-            log("Название чата: " + t);
+            log(fmtStr(R.string.log_title, t));
             main.post(() -> {
                 if (PhoneChats.renameChat(this, chatId, t, this::notifyChatsChanged)) {
                     sendTitleToWatch(chatId, t);
                 }
             });
         } catch (Throwable e) {
-            log("Не удалось придумать название чата: " + e);
+            log(fmtStr(R.string.log_title_failed, e));
         }
     }
 
@@ -906,30 +937,30 @@ public class BridgeService extends Service {
                     obj.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Throwable e) {
             // название приедет на часы вместе с чатом по кнопке обновления
-            log("Не удалось отправить название чата: " + e);
+            log(fmtStr(R.string.log_title_send_failed, e));
         }
     }
 
     private void process(Pending p) {
         if (apiKey().isEmpty()) {
-            log("API-ключ не введён — открой приложение и введи ключ в настройках");
-            sendToWatch("error", "Нет API-ключа. Открой приложение на телефоне и введи его в настройках");
-            notifyPhoneError(p.chatId, "Нет API-ключа — введи его в настройках телефона");
+            log(str(R.string.log_no_api_key));
+            sendToWatch("error", str(R.string.w_no_api_key));
+            notifyPhoneError(p.chatId, str(R.string.p_no_api_key));
             inFlight.remove(p.key());
             return;
         }
         if (!isInternetAvailable()) {
             if (p.retries >= MAX_NET_RETRIES) {
-                log("Интернета нет слишком долго, запрос отменён: " + p.text);
-                sendToWatch("error", "На телефоне нет интернета");
-                notifyPhoneError(p.chatId, "На телефоне нет интернета");
+                log(fmtStr(R.string.log_net_timeout, p.text));
+                sendToWatch("error", str(R.string.no_internet_phone));
+                notifyPhoneError(p.chatId, str(R.string.no_internet_phone));
                 inFlight.remove(p.key());
                 return;
             }
             p.retries++;
             queue.add(p);
-            log("Нет интернета — запрос в очередь (попытка " + p.retries + ")");
-            sendToWatch("status", "Нет интернета на телефоне. Отвечу позже");
+            log(fmtStr(R.string.log_queued, p.retries));
+            sendToWatch("status", str(R.string.w_no_internet_later));
             ensureNetworkWatch();
             return;
         }
@@ -953,15 +984,15 @@ public class BridgeService extends Service {
             }
             boolean withImg = imgCount > 0;
             if (withImg) {
-                log("Запрос с фото (" + imgCount + "): "
-                        + new File(p.imgs.optString(0, "")).length() / 1024 + " КБ");
+                log(fmtStr(R.string.log_img_request, imgCount,
+                        new File(p.imgs.optString(0, "")).length() / 1024));
             }
             JSONObject body = new JSONObject();
             body.put("model", model());
             body.put("max_tokens", 2000);
             body.put("temperature", 0.3);
             JSONArray messages = new JSONArray();
-            messages.put(new JSONObject().put("role", "system").put("content", SYSTEM_PROMPT));
+            messages.put(new JSONObject().put("role", "system").put("content", systemPrompt()));
             // контекст чата: прошлые сообщения пользователя и нейросети.
             // каждое подрезаем, максимум 20 штук, чтобы запрос не разбухал
             final int MAX_CTX = 20;
@@ -1031,7 +1062,7 @@ public class BridgeService extends Service {
                 code = conn.getResponseCode();
                 resp = readAll(code < 400 ? conn.getInputStream() : conn.getErrorStream());
                 if ((code == 429 || code >= 500) && attempt == 0) {
-                    log("HTTP " + code + " — повторяю запрос через 3 сек");
+                    log(fmtStr(R.string.log_http_retry, code));
                     try {
                         Thread.sleep(3000);
                     } catch (InterruptedException ie) {
@@ -1046,8 +1077,9 @@ public class BridgeService extends Service {
                 final String fresp = resp;
                 log("HTTP " + fcode + ": " + shorten(fresp));
                 main.post(() -> {
-                    sendToWatch("error", httpHint(fcode));
-                    notifyPhoneError(p.chatId, httpHint(fcode) + " (код " + fcode + ")");
+                    sendToWatch("error", httpHint(this, fcode));
+                    notifyPhoneError(p.chatId, L10n.fmt(this, R.string.test_http_err,
+                            fcode, httpHint(this, fcode)));
                     inFlight.remove(p.key());
                 });
                 return;
@@ -1056,7 +1088,7 @@ public class BridgeService extends Service {
             String answer = clean(new JSONObject(resp)
                     .getJSONArray("choices").getJSONObject(0)
                     .getJSONObject("message").getString("content"));
-            log("ИИ ← " + answer);
+            log(fmtStr(R.string.log_ai_answer, answer));
             main.post(() -> {
                 // один ts и в хранилище, и в answer на часы: дедуп при синке
                 long answerTs = System.currentTimeMillis();
@@ -1072,11 +1104,11 @@ public class BridgeService extends Service {
             });
         } catch (final Exception e) {
             final boolean net = isInternetAvailable();
-            log("Ошибка запроса к ИИ: " + e);
+            log(fmtStr(R.string.log_ai_error, e));
             main.post(() -> {
                 if (net) {
-                    sendToWatch("error", "Нет ответа от ИИ");
-                    notifyPhoneError(p.chatId, "Нет ответа от ИИ");
+                    sendToWatch("error", str(R.string.no_answer));
+                    notifyPhoneError(p.chatId, str(R.string.no_answer));
                     inFlight.remove(p.key());
                 } else {
                     process(p); // сеть пропала — вернём в очередь
@@ -1121,21 +1153,21 @@ public class BridgeService extends Service {
     }
 
     /** Подсказка в зависимости от кода ответа сервиса ИИ (для часов и настроек). */
-    static String httpHint(int code) {
+    static String httpHint(Context ctx, int code) {
         switch (code) {
             case 401:
-                return "Неверный API-ключ. Открой приложение на телефоне и проверь его в настройках";
+                return L10n.str(ctx, R.string.hint_401);
             case 400:
                 // чаще всего фото уходит в модель, которая не принимает изображения
-                return "Запрос не принят. Если это было фото — модель, возможно, его не принимает. Проверь модель в настройках";
+                return L10n.str(ctx, R.string.hint_400);
             case 429:
-                return "Сервис ИИ перегружен. Подожди немного и попробуй снова";
+                return L10n.str(ctx, R.string.hint_429);
             case 402:
-                return "Закончился лимит сервиса ИИ. Проверь аккаунт на телефоне";
+                return L10n.str(ctx, R.string.hint_402);
             default:
                 // 403 Forbidden у Groq — это гео-блокировка (не работает без VPN),
                 // и прочие ошибки сервера — все лечатся включением VPN
-                return "Ошибка сервиса ИИ. Включи VPN на телефоне и попробуй снова";
+                return L10n.str(ctx, R.string.hint_default);
         }
     }
 
@@ -1158,7 +1190,7 @@ public class BridgeService extends Service {
                 cm.registerNetworkCallback(req, netCallback);
                 netCallbackRegistered = true;
             } catch (Exception e) {
-                log("Не удалось отслеживать сеть: " + e);
+                log(fmtStr(R.string.log_net_watch_failed, e));
             }
         }
         if (!queuePolling) {
@@ -1232,10 +1264,10 @@ public class BridgeService extends Service {
             Wearable.getMessageApi(this).sendMessage(currentNode, bytes)
                     .addOnSuccessListener(aVoid -> main.post(() -> {
                         everWorked = true; // ответ ушёл — канал с часами живой
-                        log("Отправлено на часы: " + type);
+                        log(fmtStr(R.string.log_sent_watch, type));
                     }))
                     .addOnFailureListener(e -> {
-                        log("Не отправлено на часы: " + e.getMessage());
+                        log(fmtStr(R.string.log_send_watch_failed, e.getMessage()));
                         stash(type, text);
                     });
         } catch (Throwable e) {
@@ -1259,7 +1291,7 @@ public class BridgeService extends Service {
             Wearable.getMessageApi(this).sendMessage(currentNode, bytes)
                     .addOnSuccessListener(aVoid -> main.post(() -> {
                         everWorked = true;
-                        log("Отправлено на часы: answer");
+                        log(fmtStr(R.string.log_sent_watch, "answer"));
                     }))
                     .addOnFailureListener(e -> stashAnswer(chatId, text, ts));
         } catch (Throwable e) {
@@ -1287,7 +1319,7 @@ public class BridgeService extends Service {
         main.post(() -> {
             if (outbox.size() >= OUTBOX_LIMIT) outbox.remove(0);
             outbox.add(new Stashed(type, text, "", 0));
-            log("Часы не на связи — сохранено, отправлю позже");
+            log(str(R.string.log_stashed));
         });
     }
 
@@ -1296,7 +1328,7 @@ public class BridgeService extends Service {
         main.post(() -> {
             if (outbox.size() >= OUTBOX_LIMIT) outbox.remove(0);
             outbox.add(new Stashed("answer", text, chatId == null ? "" : chatId, ts));
-            log("Часы не на связи — ответ сохранён, отправлю позже");
+            log(str(R.string.log_stashed_answer));
         });
     }
 
@@ -1319,7 +1351,7 @@ public class BridgeService extends Service {
             Wearable.getMessageApi(this).sendMessage(currentNode,
                     req.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Throwable e) {
-            log("Не удалось запросить синхронизацию: " + e);
+            log(fmtStr(R.string.log_sync_request_failed, e));
         }
     }
 
@@ -1335,7 +1367,7 @@ public class BridgeService extends Service {
                     obj.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Throwable e) {
             // часы не на связи — удаление дойдёт при подключении или по синку
-            s.log("Не удалось сообщить об удалении чата: " + e);
+            s.log(L10n.fmt(s, R.string.log_delete_failed, e));
         }
     }
 
@@ -1352,7 +1384,7 @@ public class BridgeService extends Service {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Мост часы ↔ ИИ",
+                NotificationChannel ch = new NotificationChannel(CHANNEL_ID, str(R.string.ch_bridge),
                         NotificationManager.IMPORTANCE_LOW);
                 nm.createNotificationChannel(ch);
             }
@@ -1363,8 +1395,8 @@ public class BridgeService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        b.setContentTitle("Мост часы ↔ ИИ")
-                .setContentText("Работает в фоне")
+        b.setContentTitle(str(R.string.ch_bridge))
+                .setContentText(str(R.string.notif_foreground))
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setOngoing(true);
         return b.build();

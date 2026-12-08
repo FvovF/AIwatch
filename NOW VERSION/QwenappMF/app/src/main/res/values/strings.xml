@@ -15,4 +15,168 @@
     <string name="open_notify">Открыть Mi Fitness</string>
     <string name="exit_stop">Остановить и выйти</string>
     <string name="log_label">Журнал</string>
+
+    <!-- главный экран -->
+    <string name="tg_subscribe">Подпишитесь на Telegram</string>
+    <string name="open_chat">Открыть чат с ИИ</string>
+    <string name="cd_ai_chat">Чат с ИИ</string>
+    <string name="open_bridge_fmt">Открыть %1$s</string>
+    <string name="err_open_chat">Не удалось открыть чат: %1$s</string>
+    <string name="err_open_settings">Не удалось открыть настройки: %1$s</string>
+    <string name="err_open_tg">Не удалось открыть Telegram: %1$s</string>
+    <string name="err_start_service">Не удалось запустить сервис: %1$s</string>
+    <string name="err_open_bridge">Не удалось открыть Mi Fitness</string>
+    <string name="log_reminder">Напоминание: %1$s (смена моста — в Настройках) должен работать в фоне, иначе сообщения не пересылаются. Открой его и разреши автозапуск.</string>
+    <string name="log_last_crash">Последнее падение:\n%1$s</string>
+    <string name="log_bridge_not_installed">%1$s не установлен — установите его, чтобы подключить часы</string>
+    <string name="log_opening_bridge">Открываю %1$s — подключите там часы</string>
+    <string name="main_fallback">Интерфейс не смог открыться, но сервис моста продолжает работать.\n\nПричина: %1$s</string>
+
+    <!-- статусы подключения -->
+    <string name="status_searching">Ищу часы…</string>
+    <string name="status_bt_off">Bluetooth выключен — включите его, чтобы подключить часы</string>
+    <string name="status_no_service">Нет связи с сервисом часов</string>
+    <string name="status_service_no_answer">Сервис часов не отвечает</string>
+    <string name="status_bridge_not_installed_fmt">%1$s не установлен</string>
+    <string name="status_not_running_fmt">%1$s не запущен — откройте его</string>
+    <string name="status_not_connected">Часы не подключены</string>
+    <string name="status_not_connected_open_fmt">Часы не подключены. Откройте %1$s и подключите часы</string>
+    <string name="status_not_connected_wait">Часы не подключены. Жду…</string>
+    <string name="status_connected">Часы подключены</string>
+
+    <!-- настройки -->
+    <string name="lang_label">Язык</string>
+    <string name="lang_btn_fmt">Язык: %1$s</string>
+    <string name="lang_ru">Русский</string>
+    <string name="lang_en">English</string>
+    <string name="bridge_title">Мост к часам</string>
+    <string name="bridge_btn_fmt">Мост: %1$s</string>
+    <string name="bridge_btn_mf">Мост: Mi Fitness</string>
+    <string name="bridge_switched">Мост: %1$s — переподключаюсь</string>
+    <string name="test_connection">Проверить подключение</string>
+    <string name="testing">Проверяю…</string>
+    <string name="enter_key_first">Сначала введи ключ</string>
+    <string name="test_ok">Подключение работает — модель %1$s отвечает</string>
+    <string name="test_http_err">Ошибка HTTP %1$d: %2$s</string>
+    <string name="test_no_service">Нет связи с сервисом: %1$s. Проверь адрес и интернет (для 403 — включи VPN)</string>
+    <string name="test_failed">Не удалось проверить: %1$s</string>
+    <string name="settings_fallback">Настройки не смогли открыться, но сервис моста продолжает работать.\n\nПричина: %1$s</string>
+
+    <!-- чат -->
+    <string name="chats">Чаты</string>
+    <string name="new_chat">Новый чат</string>
+    <string name="all">Все</string>
+    <string name="delete_chat">Удалить чат…</string>
+    <string name="chat_default">Чат</string>
+    <string name="photo_attached">Фото прикреплено</string>
+    <string name="photos_count">Фото: %1$d</string>
+    <string name="delete_which_chat">Удалить какой чат?</string>
+    <string name="no_chats">Чатов нет</string>
+    <string name="delete">Удалить</string>
+    <string name="cancel">Отмена</string>
+    <string name="delete_confirm">Удалить чат \"%1$s\"? На часах он пропадёт после синхронизации.</string>
+    <string name="chats_limit">Лимит чатов</string>
+    <string name="chats_limit_msg">Удалится чат \"%1$s\". Продолжить?</string>
+    <string name="max_len">Максимум %1$d символов</string>
+    <string name="hello_empty">С чего начнем?</string>
+    <string name="photo">Фото</string>
+    <string name="take_photo">Сделать фото</string>
+    <string name="from_gallery">Из галереи</string>
+    <string name="pick_photo">Выбрать фото</string>
+    <string name="camera_not_found">Камера не найдена</string>
+    <string name="photo_unavailable">Файл фото недоступен</string>
+    <string name="err_open_list">Не удалось открыть список: %1$s</string>
+    <string name="err_pick_photo">Не удалось открыть выбор фото: %1$s</string>
+    <string name="err_start_camera">Не удалось запустить камеру: %1$s</string>
+    <string name="err_open_gallery">Не удалось открыть галерею: %1$s</string>
+    <string name="err_read_photos">Не удалось прочитать фото: %1$d</string>
+    <string name="err_photo">Ошибка фото: %1$s</string>
+    <string name="err_process_photo">Не удалось обработать фото</string>
+    <string name="err_send">Не удалось отправить: %1$s</string>
+    <string name="err_show_photo">Не удалось открыть фото: %1$s</string>
+
+    <!-- подписи доступности -->
+    <string name="cd_close">Закрыть</string>
+    <string name="cd_new_chat">Новый чат</string>
+    <string name="cd_delete_chat">Удалить чат</string>
+    <string name="cd_chats">Чаты</string>
+    <string name="cd_selected_photo">Выбранное фото</string>
+    <string name="cd_remove_photo">Убрать фото</string>
+    <string name="cd_attach_photo">Прикрепить фото</string>
+    <string name="cd_send">Отправить</string>
+
+    <!-- журнал и сервис -->
+    <string name="log_started">Мост запущен, ищу часы…</string>
+    <string name="log_tip_autostart">Совет: на Xiaomi/MiUI разреши этому приложению Автозапуск и поставь \'Нет ограничений\' в экономии батареи</string>
+    <string name="log_watch_requested_sync">Часы запросили синхронизацию — отправляю чаты: %1$d</string>
+    <string name="log_chat_update_failed">Не удалось отправить обновление чата: %1$s</string>
+    <string name="log_sdk_none">мост SDK: не создан</string>
+    <string name="log_sdk_info">мост SDK: пакет=%1$s, привязка=%2$s</string>
+    <string name="log_nodes_denied">getConnectedNodes отказ: %1$s</string>
+    <string name="log_poll_error">Ошибка опроса часов: %1$s</string>
+    <string name="log_problem">Проблема: %1$s</string>
+    <string name="log_show_notif_failed">Не удалось показать уведомление: %1$s</string>
+    <string name="log_watch_disconnected">Часы отключились</string>
+    <string name="log_connected_device">Подключено устройство: %1$s</string>
+    <string name="watch_word">часы</string>
+    <string name="log_channel_check">Проверяю канал с часами (%1$d/%2$d) — перезапускаю соединение с Mi Fitness</string>
+    <string name="log_rebind_failed">Не удалось перезапустить соединение: %1$s</string>
+    <string name="log_relisten">Переподписываюсь на сообщения (30 сек после подключения)</string>
+    <string name="log_subscribe_error">Ошибка подписки на часы: %1$s</string>
+    <string name="log_notify_no_auth">Мост Notify — подписываюсь без авторизации</string>
+    <string name="log_perm_granted">Доступ к часам разрешён</string>
+    <string name="log_perm_denied">Разрешение не выдано — пробую подписаться без него</string>
+    <string name="log_perm_unsupported">Запрос разрешения не поддержан — пробую подписаться без него</string>
+    <string name="log_perm_stuck">Запрос разрешения завис — подписываюсь без него</string>
+    <string name="log_auth_error">Ошибка авторизации на часах: %1$s</string>
+    <string name="log_listening">Слушаю сообщения с часов</string>
+    <string name="log_already_registered">Слушатель уже зарегистрирован — продолжаю</string>
+    <string name="log_subscribe_failed">Не удалось подписаться: %1$s</string>
+    <string name="log_watch_msg">Часы → %1$s</string>
+    <string name="log_bad_format">Бад формат: %1$s</string>
+    <string name="log_title_failed_http">Название чата не придумалось: HTTP %1$d</string>
+    <string name="log_title">Название чата: %1$s</string>
+    <string name="log_title_failed">Не удалось придумать название чата: %1$s</string>
+    <string name="log_title_send_failed">Не удалось отправить название чата: %1$s</string>
+    <string name="log_no_api_key">API-ключ не введён — открой приложение и введи ключ в настройках</string>
+    <string name="log_net_timeout">Интернета нет слишком долго, запрос отменён: %1$s</string>
+    <string name="log_queued">Нет интернета — запрос в очередь (попытка %1$d)</string>
+    <string name="log_img_request">Запрос с фото (%1$d): %2$d КБ</string>
+    <string name="log_http_retry">HTTP %1$d — повторяю запрос через 3 сек</string>
+    <string name="log_ai_answer">ИИ ← %1$s</string>
+    <string name="log_ai_error">Ошибка запроса к ИИ: %1$s</string>
+    <string name="log_sent_watch">Отправлено на часы: %1$s</string>
+    <string name="log_send_watch_failed">Не отправлено на часы: %1$s</string>
+    <string name="log_stashed">Часы не на связи — сохранено, отправлю позже</string>
+    <string name="log_stashed_answer">Часы не на связи — ответ сохранён, отправлю позже</string>
+    <string name="log_sync_request_failed">Не удалось запросить синхронизацию: %1$s</string>
+    <string name="log_delete_failed">Не удалось сообщить об удалении чата: %1$s</string>
+    <string name="log_net_watch_failed">Не удалось отслеживать сеть: %1$s</string>
+
+    <!-- сообщения на часы / подсказки ошибок -->
+    <string name="w_no_api_key">Нет API-ключа. Открой приложение на телефоне и введи его в настройках</string>
+    <string name="p_no_api_key">Нет API-ключа — введи его в настройках телефона</string>
+    <string name="no_internet_phone">На телефоне нет интернета</string>
+    <string name="w_no_internet_later">Нет интернета на телефоне. Отвечу позже</string>
+    <string name="no_answer">Нет ответа от ИИ</string>
+    <string name="hint_401">Неверный API-ключ. Открой приложение на телефоне и проверь его в настройках</string>
+    <string name="hint_400">Запрос не принят. Если это было фото — модель, возможно, его не принимает. Проверь модель в настройках</string>
+    <string name="hint_429">Сервис ИИ перегружен. Подожди немного и попробуй снова</string>
+    <string name="hint_402">Закончился лимит сервиса ИИ. Проверь аккаунт на телефоне</string>
+    <string name="hint_default">Ошибка сервиса ИИ. Включи VPN на телефоне и попробуй снова</string>
+
+    <!-- уведомления и каналы -->
+    <string name="ch_alerts">Проблемы подключения</string>
+    <string name="ch_alerts_desc">Сообщает, если часы не подключены</string>
+    <string name="ch_bridge">Мост часы ↔ ИИ</string>
+    <string name="notif_foreground">Работает в фоне</string>
+    <string name="alert_bt_title">Bluetooth выключен</string>
+    <string name="alert_bt_text">Включите Bluetooth — без него часы не подключатся</string>
+    <string name="alert_not_found_title">%1$s не найден</string>
+    <string name="alert_install_text">Установите %1$s — он связывает телефон с часами</string>
+    <string name="alert_not_connected_text">Откройте %1$s и подключите часы. Если не помогает — проверьте, что Bluetooth включён</string>
+    <string name="ch_silent">Технические события</string>
+    <string name="crash_title">Qwen: сбой устранён автоматически</string>
+    <string name="crash_text">Приложение продолжило работу</string>
+    <string name="crash_big">Приложение продолжило работу.\n\nПричина: %1$s</string>
 </resources>

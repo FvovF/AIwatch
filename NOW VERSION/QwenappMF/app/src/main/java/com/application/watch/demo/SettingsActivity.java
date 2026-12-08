@@ -2,6 +2,7 @@ package com.application.watch.demo;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
@@ -33,6 +34,11 @@ import java.nio.charset.StandardCharsets;
 public class SettingsActivity extends Activity {
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(L10n.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
@@ -47,21 +53,38 @@ public class SettingsActivity extends Activity {
             keyView.setText(prefs.getString("api_key", ""));
             final Button bridgeBtn = findViewById(R.id.btn_bridge);
             updateBridgeLabel(bridgeBtn);
+            final Button langBtn = findViewById(R.id.btn_lang);
+            updateLangLabel(langBtn);
+            langBtn.setOnClickListener(v -> {
+                String[] names = {getString(R.string.lang_ru), getString(R.string.lang_en)};
+                String[] values = {"ru", "en"};
+                int current = "en".equals(prefs.getString("lang", "ru")) ? 1 : 0;
+                new AlertDialog.Builder(this)
+                        .setTitle(getString(R.string.lang_label))
+                        .setSingleChoiceItems(names, current, (d, which) -> {
+                            prefs.edit().putString("lang", values[which]).apply();
+                            updateLangLabel(langBtn);
+                            d.dismiss();
+                            recreate(); // применить язык к текущему экрану сразу
+                        })
+                        .setNegativeButton(getString(R.string.cancel), null)
+                        .show();
+            });
             bridgeBtn.setOnClickListener(v -> {
                 final String[] names = {"Mi Fitness", "Notify For Xiaomi"};
                 final String[] values = {"mf", "notify"};
                 int current = "notify".equals(prefs.getString("bridge_app", "notify")) ? 1 : 0;
                 new AlertDialog.Builder(this)
-                        .setTitle("Мост к часам")
+                        .setTitle(getString(R.string.bridge_title))
                         .setSingleChoiceItems(names, current, (d, which) -> {
                             prefs.edit().putString("bridge_app", values[which]).apply();
                             updateBridgeLabel(bridgeBtn);
-                            Toast.makeText(this, "Мост: " + names[which]
-                                    + " — переподключаюсь", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, getString(R.string.bridge_switched, names[which]),
+                                    Toast.LENGTH_SHORT).show();
                             BridgeService.onBridgeSettingChanged(this);
                             d.dismiss();
                         })
-                        .setNegativeButton("Отмена", null)
+                        .setNegativeButton(getString(R.string.cancel), null)
                         .show();
             });
             findViewById(R.id.btn_test).setOnClickListener(v -> testConnection());
@@ -123,11 +146,11 @@ public class SettingsActivity extends Activity {
             final String model = modelOr(modelView());
             final String key = textOf(keyView());
             if (key.isEmpty()) {
-                Toast.makeText(this, "Сначала введи ключ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.enter_key_first), Toast.LENGTH_SHORT).show();
                 return;
             }
             btn.setEnabled(false);
-            btn.setText("Проверяю...");
+            btn.setText(getString(R.string.testing));
             new Thread(() -> {
                 String result;
                 int code = 0;
@@ -150,21 +173,20 @@ public class SettingsActivity extends Activity {
                     }
                     code = conn.getResponseCode();
                     result = code < 400
-                            ? "Подключение работает — модель " + model + " отвечает"
-                            : "Ошибка HTTP " + code + ": " + BridgeService.httpHint(code);
+                            ? getString(R.string.test_ok, model)
+                            : getString(R.string.test_http_err, code, BridgeService.httpHint(this, code));
                 } catch (Exception e) {
-                    result = "Нет связи с сервисом: " + shortMsg(e)
-                            + ". Проверь адрес и интернет (для 403 — включи VPN)";
+                    result = getString(R.string.test_no_service, shortMsg(e));
                 }
                 final String r = result;
                 runOnUiThread(() -> {
                     btn.setEnabled(true);
-                    btn.setText("Проверить подключение");
+                    btn.setText(getString(R.string.test_connection));
                     Toast.makeText(this, r, Toast.LENGTH_LONG).show();
                 });
             }, "settings-test").start();
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось проверить: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.test_failed, e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -175,7 +197,15 @@ public class SettingsActivity extends Activity {
     private void updateBridgeLabel(Button b) {
         boolean notify = "notify".equals(getSharedPreferences("bridge", MODE_PRIVATE)
                 .getString("bridge_app", "notify"));
-        b.setText("Мост: " + (notify ? "Notify For Xiaomi" : "Mi Fitness"));
+        b.setText(getString(R.string.bridge_btn_fmt,
+                notify ? "Notify For Xiaomi" : "Mi Fitness"));
+    }
+
+    /** Подпись кнопки языка: показывает текущий выбор. */
+    private void updateLangLabel(Button b) {
+        String name = "en".equals(L10n.lang(this))
+                ? getString(R.string.lang_en) : getString(R.string.lang_ru);
+        b.setText(getString(R.string.lang_btn_fmt, name));
     }
 
     private EditText modelView() {
@@ -212,8 +242,7 @@ public class SettingsActivity extends Activity {
             TextView tv = new TextView(this);
             tv.setTextSize(14);
             tv.setPadding(48, 96, 48, 48);
-            tv.setText("Настройки не смогли открыться, но сервис моста продолжает работать.\n\n"
-                    + "Причина: " + e);
+            tv.setText(getString(R.string.settings_fallback, e));
             setContentView(tv);
         } catch (Throwable ignored) {
         }

@@ -5,6 +5,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
@@ -44,6 +45,11 @@ import java.util.List;
  */
 public class ChatActivity extends Activity
         implements BridgeService.ChatsListener, BridgeService.ErrorListener {
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(L10n.wrap(base));
+    }
 
     private static final int RC_CAMERA = 11;
     private static final int RC_GALLERY = 12;
@@ -125,7 +131,7 @@ public class ChatActivity extends Activity
                     if (len >= PhoneChats.MAX_TEXT && !lengthWarned) {
                         lengthWarned = true;
                         Toast.makeText(ChatActivity.this,
-                                "Максимум " + PhoneChats.MAX_TEXT + " символов",
+                                getString(R.string.max_len, PhoneChats.MAX_TEXT),
                                 Toast.LENGTH_SHORT).show();
                     } else if (len < PhoneChats.MAX_TEXT) {
                         lengthWarned = false;
@@ -136,7 +142,7 @@ public class ChatActivity extends Activity
 
             openChat(getIntent().getStringExtra("chatId"));
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось открыть чат: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_open_chat, e), Toast.LENGTH_LONG).show();
             finish();
         }
     }
@@ -239,7 +245,7 @@ public class ChatActivity extends Activity
             }
             JSONArray chats = PhoneChats.load(this);
             if (deleteMode && chats.length() == 0) {
-                Toast.makeText(this, "Чатов нет", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.no_chats), Toast.LENGTH_SHORT).show();
                 return;
             }
             // в хранилище старые в начале — показываем наоборот, как на часах
@@ -258,7 +264,8 @@ public class ChatActivity extends Activity
                 w.setWindowAnimations(R.style.SheetAnim); // плавный выезд снизу
             }
             ((TextView) d.findViewById(R.id.sheet_title))
-                    .setText(deleteMode ? "Удалить какой чат?" : "Чаты");
+                    .setText(deleteMode ? getString(R.string.delete_which_chat)
+                            : getString(R.string.chats));
             d.findViewById(R.id.sheet_close).setOnClickListener(v -> d.dismiss());
             d.findViewById(R.id.row_new_chat)
                     .setVisibility(deleteMode ? View.GONE : View.VISIBLE);
@@ -280,7 +287,8 @@ public class ChatActivity extends Activity
             for (int i = 0; i < ordered.length(); i++) {
                 JSONObject c = ordered.optJSONObject(i);
                 final String id = c == null ? "" : c.optString("id");
-                final String title = c == null ? "Чат" : c.optString("title", "Чат");
+                final String title = c == null ? getString(R.string.chat_default)
+                        : c.optString("title", getString(R.string.chat_default));
                 TextView tv = new TextView(this);
                 tv.setText(title);
                 tv.setTextSize(15.5f);
@@ -301,16 +309,16 @@ public class ChatActivity extends Activity
             }
             d.show();
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось открыть список: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_open_list, e), Toast.LENGTH_LONG).show();
         }
     }
 
     private void confirmDelete(String id, String name) {
         if (id == null || id.isEmpty()) return;
         new AlertDialog.Builder(this)
-                .setTitle("Удалить")
-                .setMessage("Удалить чат \"" + name + "\"? На часах он пропадёт после синхронизации.")
-                .setPositiveButton("Удалить", (d, w) -> {
+                .setTitle(getString(R.string.delete))
+                .setMessage(getString(R.string.delete_confirm, name))
+                .setPositiveButton(getString(R.string.delete), (d, w) -> {
                     PhoneChats.deleteChat(this, id, null);
                     BridgeService.sendChatDeleted(id);
                     if (id.equals(chatId)) chatId = "";
@@ -318,7 +326,7 @@ public class ChatActivity extends Activity
                     // фото удалённого чата больше не нужны
                     new Thread(() -> PhoneChats.cleanupImages(this), "img-cleanup").start();
                 })
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(getString(R.string.cancel), null)
                 .show();
     }
 
@@ -328,14 +336,15 @@ public class ChatActivity extends Activity
     private void pickImageSource() {
         try {
             new AlertDialog.Builder(this)
-                    .setTitle("Фото")
-                    .setItems(new String[]{"Сделать фото", "Из галереи"}, (d, which) -> {
+                    .setTitle(getString(R.string.photo))
+                    .setItems(new String[]{getString(R.string.take_photo),
+                            getString(R.string.from_gallery)}, (d, which) -> {
                         if (which == 0) openCamera();
                         else openGallery();
                     })
                     .show();
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось открыть выбор фото: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_pick_photo, e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -344,7 +353,7 @@ public class ChatActivity extends Activity
         try {
             Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             if (i.resolveActivity(getPackageManager()) == null) {
-                Toast.makeText(this, "Камера не найдена", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.camera_not_found), Toast.LENGTH_SHORT).show();
                 return;
             }
             File f = new File(CameraFilesProvider.cameraDir(this),
@@ -366,7 +375,7 @@ public class ChatActivity extends Activity
             startActivityForResult(i, RC_CAMERA);
         } catch (Throwable e) {
             camTempPath = null;
-            Toast.makeText(this, "Не удалось запустить камеру: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_start_camera, e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -375,9 +384,9 @@ public class ChatActivity extends Activity
             Intent i = new Intent(Intent.ACTION_GET_CONTENT);
             i.setType("image/*");
             i.addCategory(Intent.CATEGORY_OPENABLE);
-            startActivityForResult(Intent.createChooser(i, "Выбрать фото"), RC_GALLERY);
+            startActivityForResult(Intent.createChooser(i, getString(R.string.pick_photo)), RC_GALLERY);
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось открыть галерею: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_open_gallery, e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -418,13 +427,13 @@ public class ChatActivity extends Activity
                         if (uri == null || !pickGalleryImage(uri)) failed++;
                     }
                     if (failed > 0) Toast.makeText(this,
-                            "Не удалось прочитать фото: " + failed, Toast.LENGTH_SHORT).show();
+                            getString(R.string.err_read_photos, failed), Toast.LENGTH_SHORT).show();
                 } else if (data.getData() != null) {
                     pickGalleryImage(data.getData());
                 }
             }
         } catch (Throwable e) {
-            Toast.makeText(this, "Ошибка фото: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_photo, e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -446,7 +455,7 @@ public class ChatActivity extends Activity
      * заменяет прежнее), показать превью. */
     private void onPhotoReady(String savedPath) {
         if (savedPath == null) {
-            Toast.makeText(this, "Не удалось обработать фото", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.err_process_photo), Toast.LENGTH_SHORT).show();
             return;
         }
         pendingImgs.clear();
@@ -463,7 +472,8 @@ public class ChatActivity extends Activity
                     pendingImgs.get(pendingImgs.size() - 1), ChatImages.THUMB_DIM));
             TextView caption = findViewById(R.id.preview_text);
             caption.setText(pendingImgs.size() == 1
-                    ? "Фото прикреплено" : "Фото: " + pendingImgs.size());
+                    ? getString(R.string.photo_attached)
+                    : getString(R.string.photos_count, pendingImgs.size()));
             previewRow.setVisibility(View.VISIBLE);
             animateIn(previewRow, 0, 14, 200); // превью плавно въезжает
         }
@@ -487,21 +497,22 @@ public class ChatActivity extends Activity
             if (chatId.isEmpty() && PhoneChats.load(this).length() >= PhoneChats.MAX_CHATS) {
                 JSONArray chats = PhoneChats.load(this);
                 JSONObject oldest = chats.optJSONObject(0);
-                String name = oldest == null ? "Чат" : oldest.optString("title", "Чат");
+                String name = oldest == null ? getString(R.string.chat_default)
+                        : oldest.optString("title", getString(R.string.chat_default));
                 String oldestId = oldest == null ? "" : oldest.optString("id");
                 pendingSendText = text;
                 pendingSendImgs = new ArrayList<>(pendingImgs);
                 new AlertDialog.Builder(this)
-                        .setTitle("Лимит чатов")
-                        .setMessage("Удалится чат \"" + name + "\". Продолжить?")
-                        .setPositiveButton("Удалить", (d, w) -> {
+                        .setTitle(getString(R.string.chats_limit))
+                        .setMessage(getString(R.string.chats_limit_msg, name))
+                        .setPositiveButton(getString(R.string.delete), (d, w) -> {
                             PhoneChats.deleteChat(this, oldestId, null);
                             BridgeService.sendChatDeleted(oldestId);
                             doSend(pendingSendText, pendingSendImgs);
                             pendingSendText = null;
                             pendingSendImgs = null;
                         })
-                        .setNegativeButton("Отмена", (d, w) -> {
+                        .setNegativeButton(getString(R.string.cancel), (d, w) -> {
                             pendingSendText = null;
                             pendingSendImgs = null;
                         })
@@ -510,7 +521,7 @@ public class ChatActivity extends Activity
             }
             doSend(text, new ArrayList<>(pendingImgs));
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось отправить: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_send, e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -539,7 +550,7 @@ public class ChatActivity extends Activity
             renderMessages();
             BridgeService.sendChatQuery(this, stored, chatId, imgs, ts);
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось отправить: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_send, e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -563,7 +574,8 @@ public class ChatActivity extends Activity
             stopTypingAnim(); // точки прошлой отрисовки больше не нужны
             JSONObject chat = chatId.isEmpty() ? null
                     : PhoneChats.find(PhoneChats.load(this), chatId);
-            titleView.setText(chat == null ? "Новый чат" : chat.optString("title", "Чат"));
+            titleView.setText(chat == null ? getString(R.string.new_chat)
+                    : chat.optString("title", getString(R.string.chat_default)));
             JSONArray msgs = chat == null ? null : chat.optJSONArray("messages");
             // пустая лента = нет сообщений и ничего временного (ошибки, печатка)
             feedEmpty = (msgs == null || msgs.length() == 0) && transientErrors.isEmpty();
@@ -724,7 +736,7 @@ public class ChatActivity extends Activity
         box.addView(star, starParams);
 
         TextView hello = new TextView(this);
-        hello.setText("С чего начнем?");
+        hello.setText(getString(R.string.hello_empty));
         hello.setTextSize(24);
         hello.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         hello.setTextColor(getColor(R.color.on_surface));
@@ -849,7 +861,7 @@ public class ChatActivity extends Activity
         try {
             Bitmap b = ChatImages.decodeSampled(imgPath, ChatImages.VIEW_DIM);
             if (b == null) {
-                Toast.makeText(this, "Файл фото недоступен", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.photo_unavailable), Toast.LENGTH_SHORT).show();
                 return;
             }
             ScrollView sc = new ScrollView(this);
@@ -866,7 +878,7 @@ public class ChatActivity extends Activity
             d.setContentView(sc);
             d.show();
         } catch (Throwable e) {
-            Toast.makeText(this, "Не удалось открыть фото: " + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.err_show_photo, e), Toast.LENGTH_LONG).show();
         }
     }
 

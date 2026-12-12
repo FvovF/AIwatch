@@ -45,6 +45,12 @@
     <string name="status_connected">Watch connected</string>
 
     <!-- settings -->
+    <string name="thinking_title">Thinking level</string>
+    <string name="thinking_btn_fmt">Thinking level: %1$s</string>
+    <string name="thinking_default">Default</string>
+    <string name="thinking_low">Low</string>
+    <string name="thinking_medium">Medium</string>
+    <string name="thinking_high">High</string>
     <string name="lang_label">Language</string>
     <string name="lang_btn_fmt">Language: %1$s</string>
     <string name="lang_ru">Русский</string>

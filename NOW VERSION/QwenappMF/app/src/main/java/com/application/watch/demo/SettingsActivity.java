@@ -51,6 +51,19 @@ public class SettingsActivity extends Activity {
             urlView.setText(prefs.getString("base_url", BridgeService.DEFAULT_API_URL));
             modelView.setText(prefs.getString("model", BridgeService.DEFAULT_MODEL));
             keyView.setText(prefs.getString("api_key", ""));
+            final Button thinkingBtn = findViewById(R.id.btn_thinking);
+            updateThinkingLabel(thinkingBtn);
+            thinkingBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setTitle(R.string.thinking_title)
+                    .setSingleChoiceItems(thinkingNames(), BridgeService.thinkingLevelIndex(this),
+                            (d, which) -> {
+                                prefs.edit().putString("thinking_level",
+                                        BridgeService.THINKING_LEVELS[which]).apply();
+                                updateThinkingLabel(thinkingBtn);
+                                d.dismiss();
+                            })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show());
             final Button bridgeBtn = findViewById(R.id.btn_bridge);
             updateBridgeLabel(bridgeBtn);
             final Button langBtn = findViewById(R.id.btn_lang);
@@ -158,13 +171,14 @@ public class SettingsActivity extends Activity {
                     JSONObject body = new JSONObject();
                     body.put("model", model);
                     body.put("max_tokens", 5);
+                    BridgeService.applyThinkingLevel(this, body);
                     JSONArray messages = new JSONArray();
                     messages.put(new JSONObject().put("role", "user").put("content", "ping"));
                     body.put("messages", messages);
                     HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
                     conn.setRequestMethod("POST");
                     conn.setConnectTimeout(15000);
-                    conn.setReadTimeout(20000);
+                    conn.setReadTimeout(BridgeService.thinkingLevelIndex(this) == 0 ? 20000 : 120000);
                     conn.setRequestProperty("Content-Type", "application/json");
                     conn.setRequestProperty("Authorization", "Bearer " + key);
                     conn.setDoOutput(true);
@@ -192,6 +206,17 @@ public class SettingsActivity extends Activity {
 
     private EditText urlView() {
         return findViewById(R.id.base_url);
+    }
+
+    private String[] thinkingNames() {
+        return new String[]{getString(R.string.thinking_default),
+                getString(R.string.thinking_low), getString(R.string.thinking_medium),
+                getString(R.string.thinking_high)};
+    }
+
+    private void updateThinkingLabel(Button button) {
+        button.setText(getString(R.string.thinking_btn_fmt,
+                thinkingNames()[BridgeService.thinkingLevelIndex(this)]));
     }
 
     private void updateBridgeLabel(Button b) {

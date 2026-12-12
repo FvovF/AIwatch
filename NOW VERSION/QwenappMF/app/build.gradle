@@ -13,7 +13,7 @@ android {
         applicationId "com.application.watch.demo"
         minSdk 21
         targetSdk 34
-        versionCode 44
+        versionCode 46
         versionName "3.2.1"
     }
 

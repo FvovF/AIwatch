@@ -269,13 +269,11 @@ export default {
             }
             return w
           }
-          this._measureMode = "canvas"
         }
       }
     } catch (e) {}
     if (!measure) {
       measure = s => this.estimateWidth(s, fontSize || 16, fontWeight === "bold")
-      this._measureMode = "классы"
     }
     try {
       const space = measure(" ")

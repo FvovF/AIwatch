@@ -45,6 +45,12 @@
     <string name="status_connected">Часы подключены</string>
 
     <!-- настройки -->
+    <string name="thinking_title">Thinking level</string>
+    <string name="thinking_btn_fmt">Thinking level: %1$s</string>
+    <string name="thinking_default">По умолчанию</string>
+    <string name="thinking_low">Низкий (Low)</string>
+    <string name="thinking_medium">Средний (Medium)</string>
+    <string name="thinking_high">Высокий (High)</string>
     <string name="lang_label">Язык</string>
     <string name="lang_btn_fmt">Язык: %1$s</string>
     <string name="lang_ru">Русский</string>

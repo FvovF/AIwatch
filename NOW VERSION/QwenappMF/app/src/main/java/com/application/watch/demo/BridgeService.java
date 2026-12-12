@@ -62,6 +62,29 @@ public class BridgeService extends Service {
     // "model" / "api_key"). Здесь только заводские значения по умолчанию.
     static final String DEFAULT_API_URL = "https://api.groq.com/openai/v1/chat/completions";
     static final String DEFAULT_MODEL = "qwen/qwen3.8-27b";
+    static final String[] THINKING_LEVELS = {"default", "low", "medium", "high"};
+
+    static int thinkingLevelIndex(Context ctx) {
+        String level = ctx.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+                .getString("thinking_level", "default");
+        for (int i = 0; i < THINKING_LEVELS.length; i++) {
+            if (THINKING_LEVELS[i].equals(level)) return i;
+        }
+        return 0;
+    }
+
+    /** OpenAI-compatible API, including Gemini: reasoning_effort controls thinking.
+     * Default omits the parameter. Explicit levels need room for thought tokens
+     * as well as the answer (Gemini maps high to a budget of up to 24576).
+     */
+    static void applyThinkingLevel(Context ctx, JSONObject body) throws org.json.JSONException {
+        int index = thinkingLevelIndex(ctx);
+        if (index == 0) return;
+        body.put("reasoning_effort", THINKING_LEVELS[index]);
+        int[] tokenLimits = {0, 4096, 12288, 32768};
+        body.put("max_tokens", Math.max(body.optInt("max_tokens"), tokenLimits[index]));
+    }
+
     private static final String PROMPT_RU =
             "Отвечай на русском языке (или на языке вопроса). Ответы читают на крошечном экране "
             + "часов — отвечай максимально коротко и по делу, без вступлений, воды и повторов "
@@ -973,8 +996,8 @@ public class BridgeService extends Service {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null) {
                 wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "qwenbridge:ai");
-                // 180 с: хватает на 429-ретрай (3 с) + два таймаута по 60 с
-                wl.acquire(180000L);
+                // Два запроса с повтором, включая время на размышление модели.
+                wl.acquire(300000L);
             }
 
             // файлы фото могли не сохраниться — тогда запрос уходит как текстовый
@@ -991,6 +1014,7 @@ public class BridgeService extends Service {
             body.put("model", model());
             body.put("max_tokens", 2000);
             body.put("temperature", 0.3);
+            applyThinkingLevel(this, body);
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject().put("role", "system").put("content", systemPrompt()));
             // контекст чата: прошлые сообщения пользователя и нейросети.
@@ -1052,7 +1076,7 @@ public class BridgeService extends Service {
                 HttpURLConnection conn = (HttpURLConnection) new URL(apiUrl()).openConnection();
                 conn.setRequestMethod("POST");
                 conn.setConnectTimeout(15000);
-                conn.setReadTimeout(60000);
+                conn.setReadTimeout(thinkingLevelIndex(this) == 0 ? 60000 : 120000);
                 conn.setRequestProperty("Content-Type", "application/json");
                 conn.setRequestProperty("Authorization", "Bearer " + apiKey());
                 conn.setDoOutput(true);

@@ -3,9 +3,9 @@
     <list class="scroller">
       <list-item class="item send-item" type="send">
         <div class="send" onclick="onSend">
-          <!-- стрелки в шрифте часов нет (рисуется квадратом) — текстовая метка:
-            нет ввода → кнопка открывает последний чат, есть ввод → отправка -->
-          <text class="send-icon">{{ input ? 'отправить' : 'в чат' }}</text>
+          <!-- PNG-стрелка не зависит от наличия глифа в шрифте часов. -->
+          <image if="{{ input }}" class="send-arrow" src="/common/send-arrow-v62.png"></image>
+          <text if="{{ !input }}" class="send-icon">в чат</text>
         </div>
       </list-item>
 
@@ -54,7 +54,7 @@
       </list-item>
 
       <list-item class="item footer-item" type="footer">
-        <text class="footer">tg @FvovFt · v57</text>
+        <text class="footer">tg @FvovFt · v63</text>
       </list-item>
     </list>
 
@@ -198,8 +198,9 @@ export default {
       row.big = !!chosen
       for (let c = 0; c < 3; c++) {
         const group = grid[r * 3 + c]
-        // пустая ячейка (null) — без текста и без нажатия
-        const val = !group ? "" : chosen ? chosen[c] || "" : group.join("")
+        // Развёрнутая группа занимает все три колонки, включая пустые
+        // ячейки исходной сетки (английская группа .!? рядом с null).
+        const val = chosen ? chosen[c] || "" : group ? group.join("") : ""
         if (row["c" + c] !== val) row["c" + c] = val
       }
     }
@@ -380,8 +381,12 @@ export default {
   text-align: center;
 }
 
-/* текстовые метки: «отправить» длинная — размер ниже, иначе не влезает
-  в кнопку 130px (Vela длинные слова не переносит) */
+.send-arrow {
+  width: 38px;
+  height: 26px;
+  object-fit: contain;
+}
+
 .send-icon {
   font-size: 20px;
   font-weight: bold;

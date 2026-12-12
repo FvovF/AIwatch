@@ -15,7 +15,7 @@
         <text class="round-btn-t">+</text>
       </div>
       <div class="round-btn" onclick="refreshAll">
-        <text class="sync-btn-t" if="{{ !syncing }}">upd</text>
+        <image class="sync-icon" if="{{ !syncing }}" src="/common/refresh.png"></image>
         <text class="sync-btn-t" if="{{ syncing }}">{{ syncLabel }}</text>
       </div>
     </div>
@@ -236,7 +236,12 @@ export default {
   text-align: center;
 }
 
-/* подпись на кнопке обновления: «upd» в покое, «...» во время синхронизации */
+.sync-icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* Во время синхронизации вместо иконки показываем «...». */
 .sync-btn-t {
   font-size: 18px;
   font-weight: bold;

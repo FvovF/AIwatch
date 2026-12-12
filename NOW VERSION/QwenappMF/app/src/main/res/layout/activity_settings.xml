@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/settings_root"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fillViewport="true">
+<LinearLayout
+    android:id="@+id/settings_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
@@ -124,6 +128,21 @@
         android:importantForAutofill="no" />
 
     <Button
+        android:id="@+id/btn_thinking"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="50dp"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/bg_button_tonal"
+        android:stateListAnimator="@null"
+        android:elevation="0dp"
+        android:text="@string/thinking_title"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/on_surface" />
+
+    <Button
         android:id="@+id/btn_lang"
         android:layout_width="match_parent"
         android:layout_height="50dp"
@@ -203,3 +222,4 @@
         android:letterSpacing="0.01"
         android:textColor="@color/on_surface" />
 </LinearLayout>
+</ScrollView>

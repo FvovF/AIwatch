@@ -45,6 +45,12 @@
     <string name="status_connected">Watch connected</string>
 
     <!-- settings -->
+    <string name="settings_ai_section">AI model</string>
+    <string name="settings_app_section">Application</string>
+    <string name="system_prompt_label">System prompt</string>
+    <string name="system_prompt_hint">Instructions for the AI</string>
+    <string name="system_prompt_note">Clear the field to restore the default prompt for the selected language.</string>
+    <string name="title_system_prompt">Generate a very short chat title in English based on the first message from the user: 2–5 words that capture the topic, up to 24 characters. No quotes, final period, or emoji. Reply with the title only.</string>
     <string name="thinking_title">Thinking level</string>
     <string name="thinking_btn_fmt">Thinking level: %1$s</string>
     <string name="thinking_default">Default</string>
@@ -76,6 +82,7 @@
     <string name="chat_default">Chat</string>
     <string name="photo_attached">Photo attached</string>
     <string name="photos_count">Photos: %1$d</string>
+    <string name="max_photos">You can attach up to %1$d photos</string>
     <string name="delete_which_chat">Which chat to delete?</string>
     <string name="no_chats">No chats</string>
     <string name="delete">Delete</string>

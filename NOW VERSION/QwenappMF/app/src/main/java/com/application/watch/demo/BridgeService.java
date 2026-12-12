@@ -124,9 +124,24 @@ public class BridgeService extends Service {
             + "° with «deg». For a creative or lengthy task (essay, story, composition) — "
             + "write it in full as the task requires. Use plain text only: no markdown, "
             + "asterisks, hashes, underscores, quotes, arrows or emoji.";
-    /** Системный промпт по выбранному в настройках языку ("lang": ru/en). */
+    /** Заводской системный промпт по выбранному языку ("lang": ru/en). */
+    static String defaultSystemPrompt(Context ctx) {
+        return "en".equals(L10n.lang(ctx)) ? PROMPT_EN : PROMPT_RU;
+    }
+
+    /** Стандартный промпт мог быть записан в prefs предыдущей версией приложения. */
+    static boolean isBuiltInSystemPrompt(String prompt) {
+        if (prompt == null) return true;
+        String value = prompt.trim();
+        return value.isEmpty() || PROMPT_RU.equals(value) || PROMPT_EN.equals(value);
+    }
+
+    /** Настраиваемый промпт; пустое значение возвращает заводской вариант. */
     private String systemPrompt() {
-        return "en".equals(L10n.lang(this)) ? PROMPT_EN : PROMPT_RU;
+        String custom = getSharedPreferences("bridge", MODE_PRIVATE)
+                .getString("system_prompt", "");
+        return isBuiltInSystemPrompt(custom)
+                ? defaultSystemPrompt(this) : custom.trim();
     }
 
     private static final String CHANNEL_ID = "bridge";
@@ -907,10 +922,8 @@ public class BridgeService extends Service {
             body.put("max_tokens", 30);
             body.put("temperature", 0.4);
             JSONArray messages = new JSONArray();
-            messages.put(new JSONObject().put("role", "system").put("content",
-                    "Придумай очень короткое название для чата по первому сообщению "
-                            + "пользователя: 2-5 слов по сути темы, до 24 символов. Без кавычек, "
-                            + "без точки в конце, без эмодзи, обычный текст. Ответь только названием."));
+            messages.put(new JSONObject().put("role", "system")
+                    .put("content", str(R.string.title_system_prompt)));
             messages.put(new JSONObject().put("role", "user").put("content",
                     seed.length() > 300 ? seed.substring(0, 300) : seed));
             body.put("messages", messages);
@@ -1028,7 +1041,7 @@ public class BridgeService extends Service {
             int imgTotal = 0;
             for (int i = from; i < p.history.length(); i++) {
                 JSONObject m = p.history.optJSONObject(i);
-                if (m != null && !m.optString("img", "").isEmpty()) imgTotal++;
+                if (m != null && messageImgs(m) != null) imgTotal++;
             }
             int imgSeen = 0;
             for (int i = from; i < p.history.length(); i++) {
@@ -1043,7 +1056,7 @@ public class BridgeService extends Service {
                     continue;
                 }
                 if (content.length() > MAX_CTX_LEN) content = content.substring(0, MAX_CTX_LEN);
-                boolean hasImg = !m.optString("img", "").isEmpty();
+                boolean hasImg = messageImgs(m) != null;
                 boolean attachImg = hasImg && imgTotal - imgSeen <= HISTORY_IMGS;
                 if (hasImg) imgSeen++;
                 // к недавним фото прикладываем сами изображения (vision-формат),

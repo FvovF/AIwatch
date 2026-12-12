@@ -48,9 +48,13 @@ public class SettingsActivity extends Activity {
             EditText urlView = findViewById(R.id.base_url);
             EditText modelView = findViewById(R.id.model);
             EditText keyView = findViewById(R.id.api_key);
+            EditText promptView = findViewById(R.id.system_prompt);
             urlView.setText(prefs.getString("base_url", BridgeService.DEFAULT_API_URL));
             modelView.setText(prefs.getString("model", BridgeService.DEFAULT_MODEL));
             keyView.setText(prefs.getString("api_key", ""));
+            String savedPrompt = prefs.getString("system_prompt", "");
+            promptView.setText(BridgeService.isBuiltInSystemPrompt(savedPrompt)
+                    ? BridgeService.defaultSystemPrompt(this) : savedPrompt);
             final Button thinkingBtn = findViewById(R.id.btn_thinking);
             updateThinkingLabel(thinkingBtn);
             thinkingBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
@@ -111,6 +115,14 @@ public class SettingsActivity extends Activity {
                         .putString("model", model)
                         .putString("api_key", keyView.getText().toString().trim())
                         .apply();
+                String prompt = promptView.getText().toString().trim();
+                SharedPreferences.Editor editor = prefs.edit();
+                if (BridgeService.isBuiltInSystemPrompt(prompt)) {
+                    editor.remove("system_prompt");
+                } else {
+                    editor.putString("system_prompt", prompt);
+                }
+                editor.apply();
                 Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show();
                 finish();
             });

@@ -10,6 +10,9 @@
       <list-item class="pending-row" type="pending" if="{{ pending }}" style="height: {{ pendingH }}px">
         <text class="pending">{{ pending }}{{ dots }}</text>
       </list-item>
+      <!-- Невидимый хвост списка: даёт прокрутить последний ответ выше
+           скруглённого нижнего края круглого экрана. -->
+      <list-item class="bottom-spacer" type="spacer" style="height: 100px"></list-item>
     </list>
 
     <!-- скрытый холст: им меряется ширина букв для высоты сообщений -->
@@ -134,7 +137,9 @@ export default {
   scrollToEnd() {
     // скролл к последнему сообщению; если API нет — просто остаёмся сверху
     try {
-      this.$element("chatlist").scrollTo({ index: this.items.length })
+      // title + messages + optional pending + невидимый хвост списка
+      const lastIndex = this.items.length + (this.pending ? 2 : 1)
+      this.$element("chatlist").scrollTo({ index: lastIndex })
     } catch (e) {}
   },
 

@@ -45,6 +45,12 @@
     <string name="status_connected">Часы подключены</string>
 
     <!-- настройки -->
+    <string name="settings_ai_section">Нейросеть</string>
+    <string name="settings_app_section">Приложение</string>
+    <string name="system_prompt_label">Системный промт</string>
+    <string name="system_prompt_hint">Инструкции для нейросети</string>
+    <string name="system_prompt_note">Очистите поле, чтобы вернуть стандартный промт для выбранного языка.</string>
+    <string name="title_system_prompt">Придумай очень короткое название на русском языке для чата по первому сообщению пользователя: 2–5 слов по сути темы, до 24 символов. Без кавычек, точки в конце и эмодзи. Ответь только названием.</string>
     <string name="thinking_title">Thinking level</string>
     <string name="thinking_btn_fmt">Thinking level: %1$s</string>
     <string name="thinking_default">По умолчанию</string>
@@ -76,6 +82,7 @@
     <string name="chat_default">Чат</string>
     <string name="photo_attached">Фото прикреплено</string>
     <string name="photos_count">Фото: %1$d</string>
+    <string name="max_photos">Можно прикрепить не больше %1$d фото</string>
     <string name="delete_which_chat">Удалить какой чат?</string>
     <string name="no_chats">Чатов нет</string>
     <string name="delete">Удалить</string>

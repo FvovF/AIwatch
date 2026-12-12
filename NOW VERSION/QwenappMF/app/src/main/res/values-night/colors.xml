@@ -2,7 +2,7 @@
 <resources>
     <!-- Claude / Anthropic: тёмная цветовая схема (терракота + тёплый графит) -->
     <color name="primary">#D97757</color>
-    <color name="on_primary">#FFFFFF</color>
+    <color name="on_primary">#28170F</color>
     <color name="primary_container">#59412F</color>
     <color name="on_primary_container">#F3E0D3</color>
     <color name="secondary_container">#383730</color>
@@ -13,6 +13,7 @@
     <color name="on_surface">#F5F4EF</color>
     <color name="on_surface_variant">#B9B4A6</color>
     <color name="outline_variant">#4A4840</color>
+    <color name="outline_primary">#6B5142</color>
     <color name="grad_top">#1B1A18</color>
     <color name="grad_bottom">#121110</color>
     <color name="ripple">#33D97757</color>

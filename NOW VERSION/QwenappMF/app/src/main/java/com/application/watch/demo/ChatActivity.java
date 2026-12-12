@@ -53,6 +53,7 @@ public class ChatActivity extends Activity
 
     private static final int RC_CAMERA = 11;
     private static final int RC_GALLERY = 12;
+    private static final int MAX_PENDING_IMAGES = 5;
 
     private Dialog chatSheet; // открытая шторка списка чатов
 
@@ -350,6 +351,7 @@ public class ChatActivity extends Activity
 
     /** Камера снимает сразу в файл через CameraFilesProvider (EXTRA_OUTPUT). */
     private void openCamera() {
+        if (!canAddImages()) return;
         try {
             Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             if (i.resolveActivity(getPackageManager()) == null) {
@@ -380,9 +382,11 @@ public class ChatActivity extends Activity
     }
 
     private void openGallery() {
+        if (!canAddImages()) return;
         try {
             Intent i = new Intent(Intent.ACTION_GET_CONTENT);
             i.setType("image/*");
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             startActivityForResult(Intent.createChooser(i, getString(R.string.pick_photo)), RC_GALLERY);
         } catch (Throwable e) {
@@ -422,12 +426,15 @@ public class ChatActivity extends Activity
                 if (data.getClipData() != null) {
                     android.content.ClipData clip = data.getClipData();
                     int failed = 0;
-                    for (int k = 0; k < clip.getItemCount(); k++) {
+                    int available = MAX_PENDING_IMAGES - pendingImgs.size();
+                    int count = Math.min(clip.getItemCount(), available);
+                    for (int k = 0; k < count; k++) {
                         Uri uri = clip.getItemAt(k).getUri();
                         if (uri == null || !pickGalleryImage(uri)) failed++;
                     }
                     if (failed > 0) Toast.makeText(this,
                             getString(R.string.err_read_photos, failed), Toast.LENGTH_SHORT).show();
+                    if (clip.getItemCount() > available) showImageLimit();
                 } else if (data.getData() != null) {
                     pickGalleryImage(data.getData());
                 }
@@ -451,16 +458,30 @@ public class ChatActivity extends Activity
         }
     }
 
-    /** Фото приведено к компактному JPEG — прикрепить (только одно: новое
-     * заменяет прежнее), показать превью. */
+    /** Фото приведено к компактному JPEG — добавить к отправляемым (до пяти). */
     private void onPhotoReady(String savedPath) {
         if (savedPath == null) {
             Toast.makeText(this, getString(R.string.err_process_photo), Toast.LENGTH_SHORT).show();
             return;
         }
-        pendingImgs.clear();
+        if (pendingImgs.size() >= MAX_PENDING_IMAGES) {
+            new File(savedPath).delete();
+            showImageLimit();
+            return;
+        }
         pendingImgs.add(savedPath);
         refreshPreview();
+    }
+
+    private boolean canAddImages() {
+        if (pendingImgs.size() < MAX_PENDING_IMAGES) return true;
+        showImageLimit();
+        return false;
+    }
+
+    private void showImageLimit() {
+        Toast.makeText(this, getString(R.string.max_photos, MAX_PENDING_IMAGES),
+                Toast.LENGTH_SHORT).show();
     }
 
     /** Превью отправляемых фото: последнее крупно, рядом счётчик. */

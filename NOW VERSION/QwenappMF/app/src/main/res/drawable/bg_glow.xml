@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Свечение снизу вверх на пустом чате (как на старте Gemini): градиент
-  от прозрачного к терракотовому у низа экрана -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient

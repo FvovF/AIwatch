@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Шторка списка чатов: белый лист со скруглённым верхом -->
+<!-- Светлая или тёмная поверхность списка чатов -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/surface" />
+    <solid android:color="@color/surface_container" />
     <corners
         android:topLeftRadius="28dp"
         android:topRightRadius="28dp" />

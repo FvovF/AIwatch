@@ -56,7 +56,9 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
     private TextView statusView;
     private View dotView;
     private TextView logView;
+    private TextView logToggle;
     private ScrollView logScroll;
+    private boolean logExpanded;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,7 +75,10 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                 dotView = null; // не совпал тип — покажем статус без цветной точки
             }
             logView = findViewById(R.id.log);
+            logToggle = findViewById(R.id.log_toggle);
             logScroll = findViewById(R.id.log_scroll);
+            findViewById(R.id.log_header).setOnClickListener(v -> setLogExpanded(!logExpanded));
+            setLogExpanded(false);
             findViewById(R.id.btn_open_chat).setOnClickListener(v -> {
                 try {
                     startActivity(new Intent(this, ChatActivity.class));
@@ -362,6 +367,16 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
                 applyStatus(translate(status));
             }
         });
+    }
+
+
+    private void setLogExpanded(boolean expanded) {
+        if (logScroll == null) return;
+        logExpanded = expanded;
+        logScroll.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        if (logToggle != null) {
+            logToggle.setText(getString(expanded ? R.string.hide_log : R.string.show_log));
+        }
     }
 
     private void appendLog(String line) {

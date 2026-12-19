@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Строка «Новый чат» в шторке: светло-серая капсула, как в боковом меню Gemini -->
+<!-- Нейтральная подложка строки создания чата -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/ripple">
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/surface_container_highest" />
-            <corners android:radius="100dp" />
+            <corners android:radius="999dp" />
         </shape>
     </item>
 </ripple>

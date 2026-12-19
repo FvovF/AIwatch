@@ -1,17 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- корень — FrameLayout: свечение снизу лежит ПОД всем экраном,
-  поэтому раскладку не расталкивает -->
+<!-- Экран чата: панель ввода закреплена под прокручиваемой лентой -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- свечение снизу вверх, видно только на пустом чате (гаснет при вводе) -->
     <View
         android:id="@+id/bottom_glow"
         android:layout_width="match_parent"
-        android:layout_height="190dp"
+        android:layout_height="220dp"
         android:layout_gravity="bottom"
         android:background="@drawable/bg_glow"
+        android:importantForAccessibility="no"
         android:visibility="gone" />
 
     <LinearLayout
@@ -36,14 +35,14 @@
             android:src="@drawable/ic_back"
             android:tint="@color/on_surface"
             android:contentDescription="@string/back"
-            android:background="?android:attr/selectableItemBackgroundBorderless" />
+            android:background="@drawable/bg_icon_button" />
 
         <TextView
             android:id="@+id/chat_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="2dp"
+            android:layout_marginStart="12dp"
             android:text="@string/new_chat"
             android:textSize="17sp"
             android:fontFamily="sans-serif-medium"
@@ -126,7 +125,7 @@
             android:background="?android:attr/selectableItemBackgroundBorderless" />
     </LinearLayout>
 
-    <!-- белая pill-капсула ввода: скрепка, поле, круглая кнопка отправки -->
+    <!-- Поле сообщения: вложение, текст и отправка -->
         <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -163,7 +162,7 @@
             android:paddingEnd="8dp"
             android:paddingTop="12dp"
             android:paddingBottom="12dp"
-            android:hint="Спросить ИИ"
+            android:hint="@string/chat_input_hint"
             android:textSize="15sp"
             android:textColor="@color/on_surface"
             android:textColorHint="@color/on_surface_variant"

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Шторка списка чатов в стиле Gemini: белый лист, «Новый чат» серой капсулой,
-     названия чатов простыми строками, удаление внизу -->
+<!-- Список чатов: создание сверху, история по центру, удаление внизу -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"

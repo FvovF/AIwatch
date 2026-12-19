@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AIWatch</string>
-    <string name="app_subtitle">AI for watches</string>
+    <string name="app_subtitle">AI on your watch, through your phone</string>
     <string name="key_label">API key</string>
     <string name="key_hint">Enter the AI API key</string>
     <string name="settings">Settings</string>
-    <string name="base_url_label">Base URL</string>
+    <string name="base_url_label">API address</string>
     <string name="base_url_hint">AI API address</string>
     <string name="model_label">Model</string>
     <string name="model_hint">AI model name</string>
@@ -14,7 +14,9 @@
     <string name="settings_saved">Settings saved</string>
     <string name="open_notify">Open Mi Fitness</string>
     <string name="exit_stop">Stop and exit</string>
-    <string name="log_label">Log</string>
+    <string name="log_label">Diagnostics</string>
+    <string name="show_log">Show log</string>
+    <string name="hide_log">Hide log</string>
 
     <!-- main screen -->
     <string name="tg_subscribe">Subscribe on Telegram</string>
@@ -46,8 +48,8 @@
 
     <!-- settings -->
     <string name="settings_ai_section">AI model</string>
-    <string name="settings_app_section">Application</string>
-    <string name="system_prompt_label">System prompt</string>
+    <string name="settings_app_section">Language and watch</string>
+    <string name="system_prompt_label">AI instructions</string>
     <string name="system_prompt_hint">Instructions for the AI</string>
     <string name="system_prompt_note">Clear the field to restore the default prompt for the selected language.</string>
     <string name="title_system_prompt">Generate a very short chat title in English based on the first message from the user: 2–5 words that capture the topic, up to 24 characters. No quotes, final period, or emoji. Reply with the title only.</string>
@@ -61,10 +63,10 @@
     <string name="lang_btn_fmt">Language: %1$s</string>
     <string name="lang_ru">Русский</string>
     <string name="lang_en">English</string>
-    <string name="bridge_title">Bridge to the watch</string>
-    <string name="bridge_btn_fmt">Bridge: %1$s</string>
-    <string name="bridge_btn_mf">Bridge: Mi Fitness</string>
-    <string name="bridge_switched">Bridge: %1$s — reconnecting</string>
+    <string name="bridge_title">App used to connect your watch</string>
+    <string name="bridge_btn_fmt">Watch connection: %1$s</string>
+    <string name="bridge_btn_mf">Watch connection: Mi Fitness</string>
+    <string name="bridge_switched">Watch connection: %1$s — reconnecting</string>
     <string name="test_connection">Test connection</string>
     <string name="testing">Testing…</string>
     <string name="enter_key_first">Enter the API key first</string>
@@ -91,7 +93,9 @@
     <string name="chats_limit">Chat limit</string>
     <string name="chats_limit_msg">Chat \"%1$s\" will be deleted. Continue?</string>
     <string name="max_len">Maximum %1$d characters</string>
-    <string name="hello_empty">Where shall we start?</string>
+    <string name="hello_empty">Ask a question</string>
+    <string name="empty_chat_hint">Type here or send a question from your watch.</string>
+    <string name="chat_input_hint">Message</string>
     <string name="photo">Photo</string>
     <string name="take_photo">Take photo</string>
     <string name="from_gallery">From gallery</string>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Кнопка отправки: круг — синий, когда есть что отправить; серый, когда пусто -->
+<!-- Кнопка отправки: синий акцент активен, нейтральный цвет при пустом вводе -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_enabled="true">
         <ripple android:color="@color/ripple">

@@ -40,8 +40,8 @@ import java.util.List;
  * Кнопкой 📎 к сообщению прилагается фото (камера или галерея); на часы
  * оно не уходит — там останется текст «Фото».
  * Ошибки запроса показываются красной строкой под сообщениями и не пишутся в чат.
- * Оформление — в духе Gemini: бело-голубой градиент, сообщение пользователя
- * в голубом контейнере справа, ответ ИИ — просто текст на фоне, без пузыря.
+ * Оформление использует нейтральные поверхности и синий акцент; вопросы
+ * пользователя справа, ответы ассистента слева.
  */
 public class ChatActivity extends Activity
         implements BridgeService.ChatsListener, BridgeService.ErrorListener {
@@ -60,11 +60,11 @@ public class ChatActivity extends Activity
     private LinearLayout msgBox;
     private ScrollView msgScroll;
     private EditText input;
-    private View bottomGlow; // рыжее свечение снизу на пустом чате
-    private boolean feedEmpty; // лента без сообщений и без ошибок/печатки
     private TextView titleView;
     private View previewRow;
     private ImageView previewImg;
+    private View bottomGlow;
+    private boolean feedEmpty;
     private String chatId = ""; // пусто — новый чат, создаётся при первой отправке
     private String pendingSendText; // текст, ждущий подтверждения удаления старого чата
     private List<String> pendingSendImgs; // фото, ждущие того же подтверждения
@@ -236,8 +236,7 @@ public class ChatActivity extends Activity
         showChatSheet(false);
     }
 
-    /** Шторка списка чатов в стиле Gemini: белая снизу, «Новый чат» капсулой.
-     * В режиме удаления показывает только чаты — по тапу спросит подтверждение. */
+    /** Список чатов. В режиме удаления по тапу запрашивает подтверждение. */
     private void showChatSheet(final boolean deleteMode) {
         try {
             if (chatSheet != null) {
@@ -598,7 +597,7 @@ public class ChatActivity extends Activity
             titleView.setText(chat == null ? getString(R.string.new_chat)
                     : chat.optString("title", getString(R.string.chat_default)));
             JSONArray msgs = chat == null ? null : chat.optJSONArray("messages");
-            // пустая лента = нет сообщений и ничего временного (ошибки, печатка)
+            // Свечение показываем, пока в пустом чате нет ошибок.
             feedEmpty = (msgs == null || msgs.length() == 0) && transientErrors.isEmpty();
             if (msgs == null || msgs.length() == 0) {
                 addEmptyState();
@@ -645,7 +644,7 @@ public class ChatActivity extends Activity
             }
             launchNext = false;
             lastShownRows = total;
-            updateGlow(); // появилось/пропало сообщение — свечение гаснет/возвращается
+            updateGlow();
             // при добавлении прокручиваем плавно, при открытии чата — сразу
             final boolean smooth = from > 0;
             msgScroll.post(() -> {
@@ -735,46 +734,49 @@ public class ChatActivity extends Activity
         }
     }
 
-    /** Свечение снизу видно, только пока лента пуста и поле ввода чисто:
-      * начало печати или сообщение в ленте его гасят. */
     private void updateGlow() {
-        boolean empty = feedEmpty
-                && input.getText().toString().trim().isEmpty();
+        if (bottomGlow == null || input == null) return;
+        boolean empty = feedEmpty && input.getText().toString().trim().isEmpty();
         bottomGlow.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
-    /** Пустой чат: звезда и «С чего начнем?» по центру, как на старте Gemini. */
+    /** Пустой чат объясняет, что вопрос можно отправить и с телефона, и с часов. */
     private void addEmptyState() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        ImageView star = new ImageView(this);
-        star.setImageResource(R.drawable.ic_sparkle);
-        LinearLayout.LayoutParams starParams = new LinearLayout.LayoutParams(dp(46), dp(46));
-        starParams.topMargin = dp(170);
-        starParams.gravity = Gravity.CENTER_HORIZONTAL;
-        box.addView(star, starParams);
-
         TextView hello = new TextView(this);
         hello.setText(getString(R.string.hello_empty));
-        hello.setTextSize(24);
+        hello.setTextSize(23);
         hello.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         hello.setTextColor(getColor(R.color.on_surface));
         LinearLayout.LayoutParams helloParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        helloParams.topMargin = dp(18);
+        helloParams.topMargin = dp(112);
         helloParams.gravity = Gravity.CENTER_HORIZONTAL;
         box.addView(hello, helloParams);
+
+        TextView hint = new TextView(this);
+        hint.setText(getString(R.string.empty_chat_hint));
+        hint.setTextSize(14);
+        hint.setTextColor(getColor(R.color.on_surface_variant));
+        hint.setGravity(Gravity.CENTER);
+        hint.setMaxWidth(dp(280));
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        hintParams.topMargin = dp(8);
+        hintParams.gravity = Gravity.CENTER_HORIZONTAL;
+        box.addView(hint, hintParams);
 
         msgBox.addView(box, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
-    /** Сообщение: пользовательское — голубой пузырь справа, ответ ИИ — просто
-     * текст слева без контейнера (как в Gemini). */
+    /** Сообщение пользователя — компактный акцентный пузырь справа, ответ — текст слева. */
     private void addBubble(String text, boolean user) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);

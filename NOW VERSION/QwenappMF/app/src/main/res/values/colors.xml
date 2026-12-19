@@ -6,14 +6,13 @@
     <color name="primary_container">#F3E0D3</color>
     <color name="on_primary_container">#5C3B26</color>
     <color name="secondary_container">#EDE7DA</color>
-    <color name="on_secondary_container">#3D3929</color>
     <color name="surface">#FAF9F5</color>
     <color name="surface_container">#F0EEE6</color>
+    <color name="surface_action">#FFFFFF</color>
     <color name="surface_container_highest">#E6E3DA</color>
     <color name="on_surface">#141413</color>
     <color name="on_surface_variant">#5D5A52</color>
     <color name="outline_variant">#D9D4C5</color>
-    <color name="outline_primary">#E0C9B9</color>
     <color name="grad_top">#EFE9DE</color>
     <color name="grad_bottom">#E3DACC</color>
     <color name="ripple">#1FD97757</color>

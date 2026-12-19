@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Фон в стиле Gemini: сверху почти белый, снизу мягкая голубизна -->
+<!-- Тёплый градиент в светлой и тёмной теме -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient

@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_responses_section">Assistant responses</string>
+    <string name="current_chat">Current chat</string>
+    <string name="current_chat_description">%1$s, current chat</string>
+    <string name="ai_setup_help">Enter the service URL, model and API key. Test the connection, then save your settings.</string>
+    <string name="watch_setup_help">Choose your language and the app your watch is connected to.</string>
     <string name="app_name">AIWatch</string>
     <string name="app_subtitle">AI on your watch, through your phone</string>
     <string name="key_label">API key</string>
@@ -19,7 +24,8 @@
     <string name="hide_log">Hide log</string>
 
     <!-- main screen -->
-    <string name="tg_subscribe">Subscribe on Telegram</string>
+    <string name="tg_subscribe">Telegram</string>
+    <string name="cd_telegram">Telegram</string>
     <string name="open_chat">Open AI chat</string>
     <string name="cd_ai_chat">AI chat</string>
     <string name="open_bridge_fmt">Open %1$s</string>
@@ -84,7 +90,10 @@
     <string name="chat_default">Chat</string>
     <string name="photo_attached">Photo attached</string>
     <string name="photos_count">Photos: %1$d</string>
-    <string name="max_photos">You can attach up to %1$d photos</string>
+    <plurals name="max_photos">
+        <item quantity="one">You can attach up to %1$d photo</item>
+        <item quantity="other">You can attach up to %1$d photos</item>
+    </plurals>
     <string name="delete_which_chat">Which chat to delete?</string>
     <string name="no_chats">No chats</string>
     <string name="delete">Delete</string>
@@ -92,7 +101,10 @@
     <string name="delete_confirm">Delete chat \"%1$s\"? It will disappear on the watch after sync.</string>
     <string name="chats_limit">Chat limit</string>
     <string name="chats_limit_msg">Chat \"%1$s\" will be deleted. Continue?</string>
-    <string name="max_len">Maximum %1$d characters</string>
+    <plurals name="max_len">
+        <item quantity="one">Maximum %1$d character</item>
+        <item quantity="other">Maximum %1$d characters</item>
+    </plurals>
     <string name="hello_empty">Ask a question</string>
     <string name="empty_chat_hint">Type here or send a question from your watch.</string>
     <string name="chat_input_hint">Message</string>

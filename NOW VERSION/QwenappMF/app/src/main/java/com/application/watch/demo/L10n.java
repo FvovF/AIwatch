@@ -2,7 +2,6 @@ package com.application.watch.demo;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.os.Build;
 
 import java.util.Locale;
 
@@ -27,8 +26,7 @@ public final class L10n {
     public static Context wrap(Context c) {
         Locale loc = "en".equals(lang(c)) ? new Locale("en") : new Locale("ru");
         Configuration cfg = new Configuration(c.getResources().getConfiguration());
-        if (Build.VERSION.SDK_INT >= 17) cfg.setLocale(loc);
-        else cfg.locale = loc;
+        cfg.setLocale(loc);
         return c.createConfigurationContext(cfg);
     }
 

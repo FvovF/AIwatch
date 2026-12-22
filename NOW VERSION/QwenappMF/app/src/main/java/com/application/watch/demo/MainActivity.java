@@ -1,5 +1,6 @@
 package com.application.watch.demo;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
@@ -104,6 +105,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
             });
             findViewById(R.id.btn_open_notify).setOnClickListener(v -> openBridgeManually());
             findViewById(R.id.btn_exit).setOnClickListener(v -> stopAndExit());
+            UiStyle.apply(this, 640);
             animateEntrance();
         } catch (Throwable e) {
             showFallbackUi(e);
@@ -211,6 +213,7 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
      * журнал и убиваем весь процесс — раньше процесс оставался жить (кэшировался),
      * и в журнале появлялись сообщения уже после «выхода»: незавершённый запрос
      * к ИИ и таймеры продолжали работать, а статический буфер лога переживал выход. */
+    @SuppressLint("ApplySharedPref")
     private void stopAndExit() {
         try {
             // commit, а не apply: процесс сейчас умрёт, apply мог бы не успеть записать
@@ -235,24 +238,27 @@ public class MainActivity extends Activity implements BridgeService.UiListener {
         }, 300);
     }
 
+    @SuppressLint("BatteryLife")
     private void askPermissionsOnce() {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
-        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
-        boolean asked = prefs.getBoolean("asked_batt", false);
-        if (pm != null && !asked && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
-            prefs.edit().putBoolean("asked_batt", true).apply();
-            try {
-                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:" + getPackageName())));
-            } catch (Exception e) {
+        if (Build.VERSION.SDK_INT >= 23) {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            SharedPreferences prefs = getSharedPreferences("bridge", MODE_PRIVATE);
+            boolean asked = prefs.getBoolean("asked_batt", false);
+            if (pm != null && !asked && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                prefs.edit().putBoolean("asked_batt", true).apply();
                 try {
-                    startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-                } catch (Exception ignored) {
+                    startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                    } catch (Exception ignored) {
+                    }
                 }
             }
         }

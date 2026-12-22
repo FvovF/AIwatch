@@ -51,7 +51,7 @@ public class SettingsActivity extends Activity {
             EditText promptView = findViewById(R.id.system_prompt);
             urlView.setText(prefs.getString("base_url", BridgeService.DEFAULT_API_URL));
             modelView.setText(prefs.getString("model", BridgeService.DEFAULT_MODEL));
-            keyView.setText(prefs.getString("api_key", ""));
+            keyView.setText(SecretStore.getApiKey(this));
             String savedPrompt = prefs.getString("system_prompt", "");
             promptView.setText(BridgeService.isBuiltInSystemPrompt(savedPrompt)
                     ? BridgeService.defaultSystemPrompt(this) : savedPrompt);
@@ -113,8 +113,8 @@ public class SettingsActivity extends Activity {
                 prefs.edit()
                         .putString("base_url", url)
                         .putString("model", model)
-                        .putString("api_key", keyView.getText().toString().trim())
                         .apply();
+                SecretStore.setApiKey(this, keyView.getText().toString());
                 String prompt = promptView.getText().toString().trim();
                 SharedPreferences.Editor editor = prefs.edit();
                 if (BridgeService.isBuiltInSystemPrompt(prompt)) {
@@ -128,6 +128,7 @@ public class SettingsActivity extends Activity {
             });
             findViewById(R.id.btn_back).setOnClickListener(v -> finish()); // стрелка в шапке
             findViewById(R.id.btn_back_bottom).setOnClickListener(v -> finish());
+            UiStyle.apply(this, 640);
             animateEntrance();
         } catch (Throwable e) {
             showFallbackUi(e);
@@ -226,23 +227,23 @@ public class SettingsActivity extends Activity {
                 getString(R.string.thinking_high)};
     }
 
-    private void updateThinkingLabel(Button button) {
-        button.setText(getString(R.string.thinking_btn_fmt,
-                thinkingNames()[BridgeService.thinkingLevelIndex(this)]));
+    private void updateThinkingLabel(Button row) {
+        String value = thinkingNames()[BridgeService.thinkingLevelIndex(this)];
+        row.setText(getString(R.string.thinking_btn_fmt, value));
     }
 
-    private void updateBridgeLabel(Button b) {
+    private void updateBridgeLabel(Button row) {
         boolean notify = "notify".equals(getSharedPreferences("bridge", MODE_PRIVATE)
                 .getString("bridge_app", "notify"));
-        b.setText(getString(R.string.bridge_btn_fmt,
-                notify ? "Notify For Xiaomi" : "Mi Fitness"));
+        String value = notify ? "Notify For Xiaomi" : "Mi Fitness";
+        row.setText(getString(R.string.bridge_btn_fmt, value));
     }
 
     /** Подпись кнопки языка: показывает текущий выбор. */
-    private void updateLangLabel(Button b) {
+    private void updateLangLabel(Button row) {
         String name = "en".equals(L10n.lang(this))
                 ? getString(R.string.lang_en) : getString(R.string.lang_ru);
-        b.setText(getString(R.string.lang_btn_fmt, name));
+        row.setText(getString(R.string.lang_btn_fmt, name));
     }
 
     private EditText modelView() {

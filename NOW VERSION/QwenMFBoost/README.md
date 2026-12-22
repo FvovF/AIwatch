@@ -14,6 +14,10 @@ npm run build
 npm run release
 ```
 
+При изменении PNG-иконки отправки обязательно меняйте имя файла (например,
+`send-arrow-v71.png` → `send-arrow-v72.png`) и ссылку на него в
+`src/pages/index/index.ux`: часы кэшируют ресурсы по имени файла.
+
 ### 4. 代码规范化配置
 代码规范化可以帮助开发者在git commit前进行代码校验、格式化、commit信息校验
 

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Пузырь ответа ИИ и индикатора набора: белая карточка -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/surface_container_highest" />
-    <corners android:radius="20dp" />
+    <solid android:color="@color/surface_container" />
+    <corners android:radius="@dimen/shape_large" android:bottomLeftRadius="@dimen/shape_small" />
 </shape>

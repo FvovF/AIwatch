@@ -2,6 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace 'com.application.watch.demo'
     compileSdk 34
@@ -13,32 +19,27 @@ android {
         applicationId "com.application.watch.demo"
         minSdk 21
         targetSdk 34
-        versionCode 51
+        versionCode 53
         versionName "3.2.2"
     }
 
     signingConfigs {
-        debug {
-            storeFile file("../xmsdemo.jks")
-            storePassword "xmswearable"
-            keyAlias "xmswearable"
-            keyPassword "xmswearable"
-        }
         release {
-            storeFile file("../xmsdemo.jks")
-            storePassword "xmswearable"
-            keyAlias "xmswearable"
-            keyPassword "xmswearable"
+            if (keystoreProperties['storeFile']) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig signingConfigs.debug
-        }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            if (keystoreProperties['storeFile']) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
@@ -46,9 +47,17 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
-    implementation 'androidx.annotation:annotation:1.3.0'
+    implementation 'androidx.annotation:annotation:1.7.1'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.exifinterface:exifinterface:1.3.7'
 }

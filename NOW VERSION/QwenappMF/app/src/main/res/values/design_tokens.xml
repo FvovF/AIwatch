@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 roles for the existing Android Views implementation. -->
+    <dimen name="shape_small">8dp</dimen>
+    <dimen name="shape_medium">12dp</dimen>
+    <dimen name="shape_large">16dp</dimen>
+    <dimen name="shape_extra_large">28dp</dimen>
+    <dimen name="shape_full">999dp</dimen>
+    <style name="Text.Claude.Headline" parent="@android:style/TextAppearance.Material.Headline">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:textColor">@color/on_surface</item>
+    </style>
+    <style name="Text.Claude.Title" parent="@android:style/TextAppearance.Material.Title">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/on_surface</item>
+    </style>
+    <style name="Text.Claude.Body" parent="@android:style/TextAppearance.Material.Body1">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/on_surface_variant</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+    </style>
+    <style name="Text.Claude.Label" parent="@android:style/TextAppearance.Material.Button">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/on_surface</item>
+    </style>
+</resources>

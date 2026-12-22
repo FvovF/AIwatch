@@ -22,19 +22,19 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/chats"
-            android:textSize="20sp"
+            android:textSize="22sp"
             android:fontFamily="sans-serif-medium"
             android:textColor="@color/on_surface" />
 
         <ImageView
             android:id="@+id/sheet_close"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="9dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
             android:src="@drawable/ic_close"
-            android:tint="@color/on_surface_variant"
+            android:tint="@color/on_surface"
             android:contentDescription="@string/cd_close"
-            android:background="?android:attr/selectableItemBackgroundBorderless" />
+            android:background="@drawable/bg_icon_button" />
     </LinearLayout>
 
     <ScrollView
@@ -54,10 +54,11 @@
             <LinearLayout
                 android:id="@+id/row_new_chat"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:background="@drawable/bg_new_chat_pill"
+                android:background="@drawable/bg_chat_row"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
@@ -66,16 +67,26 @@
                     android:layout_height="20dp"
                     android:contentDescription="@string/cd_new_chat"
                     android:src="@drawable/ic_edit"
-                    android:tint="@color/on_surface" />
+                    android:tint="@color/on_primary_container" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:layout_marginStart="14dp"
                     android:text="@string/new_chat"
                     android:textSize="15sp"
                     android:fontFamily="sans-serif-medium"
-                    android:textColor="@color/on_surface" />
+                    android:textColor="@color/on_primary_container" />
+
+                <ImageView
+                    android:id="@+id/new_chat_selected"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="12dp"
+                    android:src="@drawable/ic_check"
+                    android:contentDescription="@string/current_chat"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <TextView
@@ -86,6 +97,7 @@
                 android:layout_marginBottom="4dp"
                 android:text="@string/all"
                 android:textSize="13sp"
+                android:fontFamily="sans-serif-medium"
                 android:textColor="@color/on_surface_variant" />
         </LinearLayout>
     </ScrollView>
@@ -93,11 +105,12 @@
     <LinearLayout
         android:id="@+id/row_delete"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
         android:layout_marginTop="8dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="?android:attr/selectableItemBackground"
+        android:background="@drawable/bg_button_danger"
         android:paddingStart="16dp"
         android:paddingEnd="16dp">
 
@@ -114,6 +127,7 @@
             android:layout_marginStart="14dp"
             android:text="@string/delete_chat"
             android:textSize="15sp"
+            android:fontFamily="sans-serif-medium"
             android:textColor="@color/error" />
     </LinearLayout>
 </LinearLayout>

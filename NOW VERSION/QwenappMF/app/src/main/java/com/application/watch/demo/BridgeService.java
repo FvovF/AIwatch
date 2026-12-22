@@ -60,8 +60,8 @@ public class BridgeService extends Service {
     // Base URL, модель и ключ не зашиты в APK — настраиваются на странице
     // настроек и хранятся в SharedPreferences ("bridge" → "base_url" /
     // "model" / "api_key"). Здесь только заводские значения по умолчанию.
-    static final String DEFAULT_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-    static final String DEFAULT_MODEL = "qwen/qwen3.8-27b";
+    static final String DEFAULT_API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+    static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
     static final String[] THINKING_LEVELS = {"default", "low", "medium", "high"};
 
     static int thinkingLevelIndex(Context ctx) {
@@ -250,6 +250,25 @@ public class BridgeService extends Service {
             return text + "|" + ts + "|"
                     + (imgs == null || imgs.length() == 0 ? "" : imgs.optString(0, ""));
         }
+
+        JSONObject toJson() throws org.json.JSONException {
+            JSONObject out = new JSONObject();
+            out.put("text", text);
+            out.put("ts", ts);
+            out.put("chatId", chatId);
+            out.put("history", history);
+            if (imgs != null) out.put("imgs", imgs);
+            out.put("retries", retries);
+            return out;
+        }
+
+        static Pending fromJson(JSONObject input) {
+            Pending p = new Pending(input.optString("text", ""),
+                    input.optJSONArray("imgs"), input.optLong("ts", 0),
+                    input.optJSONArray("history"), input.optString("chatId", ""));
+            p.retries = Math.max(0, input.optInt("retries", 0));
+            return p;
+        }
     }
 
     public static void setUi(UiListener l) {
@@ -313,6 +332,8 @@ public class BridgeService extends Service {
         log(str(R.string.log_tip_autostart));
         // фото-файлы, оставшиеся от удалённых чатов и обрезанной истории
         new Thread(() -> PhoneChats.cleanupImages(this), "img-cleanup").start();
+        restoreQueue();
+        restoreOutbox();
         main.post(pollNodes);
         main.postDelayed(watchdog, 8000);
     }
@@ -831,7 +852,7 @@ public class BridgeService extends Service {
 
     private void onWatchMessage(String raw) {
         everWorked = true; // сообщение дошло — канал с часами точно живой
-        log(fmtStr(R.string.log_watch_msg, raw));
+        log(fmtStr(R.string.log_watch_msg, shorten(raw)));
         try {
             JSONObject obj = new JSONObject(raw);
             // канал может обернуть объект в поле data — достаём вложенный JSON
@@ -995,6 +1016,7 @@ public class BridgeService extends Service {
             }
             p.retries++;
             queue.add(p);
+            persistQueue();
             log(fmtStr(R.string.log_queued, p.retries));
             sendToWatch("status", str(R.string.w_no_internet_later));
             ensureNetworkWatch();
@@ -1125,7 +1147,7 @@ public class BridgeService extends Service {
             String answer = clean(new JSONObject(resp)
                     .getJSONArray("choices").getJSONObject(0)
                     .getJSONObject("message").getString("content"));
-            log(fmtStr(R.string.log_ai_answer, answer));
+            log(fmtStr(R.string.log_ai_answer, shorten(answer)));
             main.post(() -> {
                 // один ts и в хранилище, и в answer на часы: дедуп при синке
                 long answerTs = System.currentTimeMillis();
@@ -1175,9 +1197,15 @@ public class BridgeService extends Service {
             // текст идёт первым элементом: JSONArray.put(int, ...) в Android
             // ЗАМЕНЯЕТ элемент по индексу, а не вставляет — так фото не теряются
             parts.put(new JSONObject().put("type", "text").put("text", text));
+            long totalBytes = 0;
             for (int i = 0; imgPaths != null && i < imgPaths.length(); i++) {
-                String b64 = ChatImages.base64(imgPaths.optString(i, ""));
+                String path = imgPaths.optString(i, "");
+                File file = new File(path);
+                if (!file.isFile() || file.length() <= 0) continue;
+                if (totalBytes + file.length() > 8L * 1024L * 1024L) break;
+                String b64 = ChatImages.base64(path);
                 if (b64 == null) continue;
+                totalBytes += file.length();
                 parts.put(new JSONObject().put("type", "image_url")
                         .put("image_url", new JSONObject()
                                 .put("url", "data:image/jpeg;base64," + b64)));
@@ -1250,6 +1278,7 @@ public class BridgeService extends Service {
             Pending p = queue.peekFirst();
             if (!isInternetAvailable()) break;
             queue.pollFirst();
+            persistQueue();
             process(p);
         }
     }
@@ -1269,9 +1298,73 @@ public class BridgeService extends Service {
         return info != null && info.isConnected();
     }
 
+    /** Restore requests that were waiting for the network before a process restart. */
+    private void restoreQueue() {
+        try {
+            String raw = getSharedPreferences("bridge", MODE_PRIVATE)
+                    .getString("pending_requests", "");
+            if (raw.isEmpty()) return;
+            JSONArray saved = new JSONArray(raw);
+            for (int i = 0; i < saved.length(); i++) {
+                JSONObject item = saved.optJSONObject(i);
+                if (item == null) continue;
+                Pending p = Pending.fromJson(item);
+                if (!p.text.isEmpty() && p.retries < MAX_NET_RETRIES) {
+                    String key = p.key();
+                    if (inFlight.add(key)) queue.add(p);
+                }
+            }
+            persistQueue();
+            if (!queue.isEmpty()) ensureNetworkWatch();
+        } catch (Throwable e) {
+            getSharedPreferences("bridge", MODE_PRIVATE).edit().remove("pending_requests").apply();
+        }
+    }
+
+    private void persistQueue() {
+        try {
+            JSONArray saved = new JSONArray();
+            for (Pending p : queue) saved.put(p.toJson());
+            getSharedPreferences("bridge", MODE_PRIVATE).edit()
+                    .putString("pending_requests", saved.toString()).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void restoreOutbox() {
+        try {
+            String raw = getSharedPreferences("bridge", MODE_PRIVATE)
+                    .getString("watch_outbox", "");
+            if (raw.isEmpty()) return;
+            JSONArray saved = new JSONArray(raw);
+            for (int i = 0; i < saved.length() && outbox.size() < OUTBOX_LIMIT; i++) {
+                JSONObject item = saved.optJSONObject(i);
+                if (item == null) continue;
+                outbox.add(new Stashed(item.optString("type", "status"),
+                        item.optString("text", ""), item.optString("chatId", ""),
+                        item.optLong("ts", 0)));
+            }
+        } catch (Throwable e) {
+            getSharedPreferences("bridge", MODE_PRIVATE).edit().remove("watch_outbox").apply();
+        }
+    }
+
+    private void persistOutbox() {
+        try {
+            JSONArray saved = new JSONArray();
+            for (Stashed m : outbox) {
+                saved.put(new JSONObject().put("type", m.type).put("text", m.text)
+                        .put("chatId", m.chatId).put("ts", m.ts));
+            }
+            getSharedPreferences("bridge", MODE_PRIVATE).edit()
+                    .putString("watch_outbox", saved.toString()).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** Ключ читаем при каждом запросе — сохранённый в настройках действует сразу. */
     private String apiKey() {
-        return getSharedPreferences("bridge", MODE_PRIVATE).getString("api_key", "");
+        return SecretStore.getApiKey(this);
     }
 
     /** Адрес API читаем при каждом запросе; пустое значение — заводской по умолчанию. */
@@ -1356,6 +1449,7 @@ public class BridgeService extends Service {
         main.post(() -> {
             if (outbox.size() >= OUTBOX_LIMIT) outbox.remove(0);
             outbox.add(new Stashed(type, text, "", 0));
+            persistOutbox();
             log(str(R.string.log_stashed));
         });
     }
@@ -1365,6 +1459,7 @@ public class BridgeService extends Service {
         main.post(() -> {
             if (outbox.size() >= OUTBOX_LIMIT) outbox.remove(0);
             outbox.add(new Stashed("answer", text, chatId == null ? "" : chatId, ts));
+            persistOutbox();
             log(str(R.string.log_stashed_answer));
         });
     }
@@ -1373,6 +1468,7 @@ public class BridgeService extends Service {
         if (outbox.isEmpty() || currentNode == null) return;
         List<Stashed> copy = new ArrayList<>(outbox);
         outbox.clear();
+        persistOutbox();
         for (Stashed m : copy) {
             if ("answer".equals(m.type)) sendAnswer(m.chatId, m.text, m.ts);
             else sendToWatch(m.type, m.text);

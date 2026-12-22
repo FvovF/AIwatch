@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Нейтральная подложка строки создания чата -->
+<!-- Главное действие списка чатов: персиковая кнопка «Новый чат» -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/ripple">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/surface_container_highest" />
-            <corners android:radius="999dp" />
+            <solid android:color="@color/primary_container" />
+            <corners android:radius="@dimen/shape_full" />
         </shape>
     </item>
 </ripple>

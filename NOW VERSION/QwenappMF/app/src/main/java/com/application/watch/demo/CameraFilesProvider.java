@@ -12,8 +12,7 @@ import java.io.FileNotFoundException;
 
 /**
  * Минимальный ContentProvider для выдачи камере файла под снимок
- * (MediaStore.EXTRA_OUTPUT) — замена androidx.core.content.FileProvider,
- * в проекте нет AndroidX-зависимостей. Отдаёт только файлы в cacheDir/camera.
+ * (MediaStore.EXTRA_OUTPUT). Отдаёт только файлы в cacheDir/camera.
  */
 public class CameraFilesProvider extends ContentProvider {
 
@@ -37,7 +36,9 @@ public class CameraFilesProvider extends ContentProvider {
         File f = new File(dir, String.valueOf(uri.getLastPathSegment()));
         try {
             // только файлы внутри cacheDir/camera — путь из URI проверяем
-            if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath())) {
+            String root = dir.getCanonicalPath();
+            String path = f.getCanonicalPath();
+            if (!path.startsWith(root + File.separator)) {
                 throw new FileNotFoundException("Выход за пределы каталога");
             }
         } catch (FileNotFoundException e) {
@@ -47,10 +48,10 @@ public class CameraFilesProvider extends ContentProvider {
         }
         int m = ParcelFileDescriptor.MODE_READ_ONLY;
         if (mode != null && mode.indexOf('w') >= 0) {
-            m = ParcelFileDescriptor.MODE_WRITE_ONLY
+            m = (mode.indexOf('r') >= 0 ? ParcelFileDescriptor.MODE_READ_WRITE
+                    : ParcelFileDescriptor.MODE_WRITE_ONLY)
                     | ParcelFileDescriptor.MODE_CREATE
                     | ParcelFileDescriptor.MODE_TRUNCATE;
-            if (mode.indexOf('r') >= 0) m |= ParcelFileDescriptor.MODE_READ_ONLY;
         }
         return ParcelFileDescriptor.open(f, m);
     }

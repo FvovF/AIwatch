@@ -1,23 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Claude / Anthropic: тёмная цветовая схема (терракота + тёплый графит) -->
-    <color name="primary">#D97757</color>
-    <color name="on_primary">#28170F</color>
-    <color name="primary_container">#59412F</color>
-    <color name="on_primary_container">#F3E0D3</color>
-    <color name="secondary_container">#383730</color>
-    <color name="surface">#262624</color>
-    <color name="surface_container">#2F2E2B</color>
-    <color name="surface_action">#23221F</color>
-    <color name="surface_container_highest">#3B3A35</color>
-    <color name="on_surface">#F5F4EF</color>
-    <color name="on_surface_variant">#B9B4A6</color>
-    <color name="outline_variant">#4A4840</color>
-    <color name="grad_top">#1B1A18</color>
-    <color name="grad_bottom">#121110</color>
-    <color name="ripple">#33D97757</color>
-    <color name="glow_start">#00D97757</color>
-    <color name="glow_end">#7FD97757</color>
-    <color name="ok">#8BC48A</color>
-    <color name="error">#EF9E90</color>
+    <!-- Тёмная тема в фирменных цветах Claude:
+         тёплый уголь, светлые чернила и тот же коралловый акцент #D97757.
+         Элементы разделяются заливками, а не обводками. -->
+    <color name="primary">#F0AA8C</color>
+    <color name="on_primary">#502613</color>
+    <color name="brand">#D97757</color>
+    <color name="primary_container">#603B2B</color>
+    <color name="on_primary_container">#FFDBC9</color>
+    <color name="secondary_container">#454038</color>
+    <color name="surface">#20201D</color>
+    <color name="surface_container">#2B2A26</color>
+    <color name="surface_action">#36342F</color>
+    <color name="surface_container_highest">#44413A</color>
+    <color name="on_surface">#F1EEE5</color>
+    <color name="on_surface_variant">#C8BFB2</color>
+    <color name="outline_variant">#514B43</color>
+    <color name="outline">#A6988B</color>
+    <color name="grad_top">@color/surface</color>
+    <color name="grad_bottom">@color/surface</color>
+    <color name="ripple">#33FFFFFF</color>
+    <color name="glow_start">#00000000</color>
+    <color name="glow_end">#00000000</color>
+    <color name="ok">#5FBF8F</color>
+    <color name="error">#E58074</color>
+    <color name="error_container">#3D2320</color>
 </resources>

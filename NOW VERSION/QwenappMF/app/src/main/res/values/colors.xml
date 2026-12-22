@@ -1,23 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Claude / Anthropic: светлая цветовая схема (терракота + кремовый) -->
-    <color name="primary">#D97757</color>
-    <color name="on_primary">#28170F</color>
-    <color name="primary_container">#F3E0D3</color>
-    <color name="on_primary_container">#5C3B26</color>
-    <color name="secondary_container">#EDE7DA</color>
+    <!-- Светлая тема в фирменных цветах Claude:
+         тёплая бумага, тёмные чернила и коралловый акцент #D97757.
+         Элементы разделяются заливками, а не обводками. -->
+    <!-- Более тёмный тон используется для надёжного контраста текста и заливок. -->
+    <color name="primary">#A34F35</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="brand">#D97757</color>
+    <color name="primary_container">#F9DDCF</color>
+    <color name="on_primary_container">#542919</color>
+    <color name="secondary_container">#EAE3D8</color>
     <color name="surface">#FAF9F5</color>
     <color name="surface_container">#F0EEE6</color>
-    <color name="surface_action">#FFFFFF</color>
-    <color name="surface_container_highest">#E6E3DA</color>
-    <color name="on_surface">#141413</color>
-    <color name="on_surface_variant">#5D5A52</color>
-    <color name="outline_variant">#D9D4C5</color>
-    <color name="grad_top">#EFE9DE</color>
-    <color name="grad_bottom">#E3DACC</color>
-    <color name="ripple">#1FD97757</color>
-    <color name="glow_start">#00D97757</color>
-    <color name="glow_end">#4DD97757</color>
-    <color name="ok">#47823F</color>
-    <color name="error">#A33124</color>
+    <color name="surface_action">#EAE7DE</color>
+    <color name="surface_container_highest">#E2DFD5</color>
+    <color name="on_surface">#25241F</color>
+    <color name="on_surface_variant">#605A52</color>
+    <color name="outline_variant">#D4CEC3</color>
+    <color name="outline">#81756B</color>
+    <color name="grad_top">@color/surface</color>
+    <color name="grad_bottom">@color/surface</color>
+    <color name="ripple">#22000000</color>
+    <color name="glow_start">#00000000</color>
+    <color name="glow_end">#00000000</color>
+    <color name="ok">#2E8B62</color>
+    <color name="error">#C0453B</color>
+    <color name="error_container">#FBEAE8</color>
 </resources>

@@ -14,7 +14,7 @@
 
     <style name="Dialog.Qwen" parent="@android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">@color/primary</item>
-        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
     </style>
 
     <!-- появление/исчезновение шторки чатов -->

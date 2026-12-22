@@ -2,21 +2,20 @@
   <div class="page">
     <list class="scroller" if="{{ !confirmDel }}">
       <list-item class="title-row" type="title">
-        <text class="title">Чаты</text>
+        <div class="new-chat-btn" onclick="refreshAll">
+          <image class="refresh-icon" if="{{ !syncing }}" src="/common/refresh.png"></image>
+          <text class="sync-btn-t" if="{{ syncing }}">{{ syncLabel }}</text>
+        </div>
       </list-item>
       <list-item class="chat-row" type="chat" for="{{chats}}" onclick="openChat($idx)" onlongpress="askDelete($idx)">
         <text class="chat-title">{{ $item.title }}</text>
       </list-item>
+      <list-item class="bottom-spacer" type="spacer" style="height: 100px"></list-item>
     </list>
 
-    <!-- кнопки внизу: новый чат и обновление с телефоном -->
-    <div class="btn-row" if="{{ !confirmDel }}">
-      <div class="round-btn accent" onclick="newChat">
+    <div class="new-chat-row" if="{{ !confirmDel }}">
+      <div class="new-chat-btn" onclick="newChat">
         <text class="round-btn-t">+</text>
-      </div>
-      <div class="round-btn" onclick="refreshAll">
-        <image class="sync-icon" if="{{ !syncing }}" src="/common/refresh.png"></image>
-        <text class="sync-btn-t" if="{{ syncing }}">{{ syncLabel }}</text>
       </div>
     </div>
 
@@ -81,10 +80,15 @@ export default {
               && first.slice(0, c.title.length - 3) === c.title.slice(0, -3)))
         return {
           id: c.id,
-          title: auto ? "Чат" : (c.title || "Чат")
+          title: this.shortTitle(auto ? "Чат" : (c.title || "Чат"))
         }
       })
     })
+  },
+
+  shortTitle(title) {
+    const maxLength = 16
+    return title.length > maxLength ? title.slice(0, maxLength - 1) + "…" : title
   },
 
   openChat(idx) {
@@ -156,27 +160,32 @@ export default {
 <style>
 .page {
   flex-direction: column;
-  /* палитра старой версии: чёрный фон, оранжевый акцент */
+  /* чёрный фон, синий акцент */
   background-color: #000000;
   /* без вертикальных отступов: контент доходит до скруглений экрана, как на клавиатуре */
   padding: 0 14px;
 }
 
 .title-row {
-  height: 50px;
+  height: 84px;
   justify-content: center;
+  align-items: center;
 }
 
-.title {
-  width: 100%;
+.refresh-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.sync-btn-t {
   font-size: 24px;
   font-weight: bold;
-  color: #ba664a;
+  color: #ffffff;
   text-align: center;
 }
 
 .scroller {
-  /* всё место над кнопками: список листается, кнопки идут ниже в потоке */
+  /* Список занимает весь экран и прокручивается под плавающей кнопкой. */
   flex: 1;
   width: 100%;
   /* явный фон страницы: без него прошивка может рисовать область списка чёрным */
@@ -184,68 +193,49 @@ export default {
 }
 
 .chat-row {
-  height: 58px;
+  height: 64px;
   padding: 8px 12px;
   margin-bottom: 6px;
-  border-radius: 14px;
-  background-color: #3a3835;
+  border-radius: 22px;
+  background-color: #292827;
   justify-content: center;
 }
 
-.chat-title {
-  width: 100%;
-  font-size: 17px;
-  font-weight: bold;
-  color: #f0eee6;
-  text-align: left;
-  lines: 1;
-}
-
-.btn-row {
-  /* обычный поток: на абсолютном позиционировании Vela даёт горизонтальный
-    сдвиг страницы, и жест «назад» перестаёт работать */
-  width: 100%;
-  height: 96px;
-  /* и здесь явный фон страницы, чтобы низ экрана не чернел */
-  background-color: #000000;
+.new-chat-row {
+  /* Кнопка плавает поверх списка; у контейнера нет собственного фона. */
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  height: 74px;
   flex-direction: row;
   justify-content: center;
   align-items: center;
 }
 
-.round-btn {
-  width: 52px;
-  height: 52px;
-  margin: 0 12px;
+.new-chat-btn {
+  width: 112px;
+  height: 64px;
   justify-content: center;
   align-items: center;
-  border-radius: 26px;
-  background-color: #3a3835;
+  border-radius: 32px;
+  background-color: #B55F43;
 }
 
-/* тональная кнопка Gemini: тёмно-синий контейнер + белый знак */
-.round-btn.accent {
-  background-color: #ba664a;
+.chat-title {
+  width: 100%;
+  font-size: 18px;
+  font-weight: 550;
+  color: #f0eee6;
+  text-align: left;
+  lines: 1;
+  margin-top: 6px;
 }
 
-/* «+» в кнопке нового чата — белый и крупный, главный акцент списка */
 .round-btn-t {
-  font-size: 34px;
+  font-size: 52px;
   font-weight: bold;
   color: #ffffff;
-  text-align: center;
-}
-
-.sync-icon {
-  width: 28px;
-  height: 28px;
-}
-
-/* Во время синхронизации вместо иконки показываем «...». */
-.sync-btn-t {
-  font-size: 18px;
-  font-weight: bold;
-  color: #f0eee6;
   text-align: center;
 }
 
@@ -262,7 +252,7 @@ export default {
   width: 100%;
   font-size: 24px;
   font-weight: bold;
-  color: #ba664a;
+  color: #B55F43;
   text-align: center;
   margin-bottom: 12px;
 }
@@ -282,8 +272,9 @@ export default {
   margin-bottom: 22px;
   justify-content: center;
   align-items: center;
-  border-radius: 20px;
-  background-color: #3a3835;
+  border-radius: 22px;
+  background-color: #292827;
+  flex-direction: row;
 }
 
 .cbtn.cancel {

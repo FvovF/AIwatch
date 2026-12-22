@@ -4,7 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
-import android.media.ExifInterface;
+import androidx.exifinterface.media.ExifInterface;
 import android.net.Uri;
 
 import java.io.File;
@@ -44,8 +44,9 @@ public final class ChatImages {
     public static String copyToTemp(Context ctx, Uri uri) {
         InputStream in = null;
         OutputStream out = null;
+        File tmp = null;
         try {
-            File tmp = new File(ctx.getCacheDir(), "pick_"
+            tmp = new File(ctx.getCacheDir(), "pick_"
                     + System.currentTimeMillis() + "_" + SEQ.incrementAndGet());
             in = ctx.getContentResolver().openInputStream(uri);
             out = new FileOutputStream(tmp);
@@ -64,6 +65,7 @@ public final class ChatImages {
                 if (out != null) out.close();
             } catch (Exception ignored) {
             }
+            if (tmp != null) tmp.delete();
             return null;
         }
     }
@@ -75,7 +77,12 @@ public final class ChatImages {
      */
     public static String normalize(Context ctx, String srcPath) {
         Bitmap b = decodeSampled(srcPath, MAX_DIM);
-        return saveBitmap(ctx, b);
+        if (b == null) return null;
+        try {
+            return saveBitmap(ctx, b);
+        } finally {
+            if (!b.isRecycled()) b.recycle();
+        }
     }
 
     /** Счётчик для имён файлов: два фото за одну миллисекунду (мультивыбор
@@ -86,14 +93,27 @@ public final class ChatImages {
     /** Сохранить готовый bitmap как JPEG в filesDir/images. null — не вышло. */
     public static String saveBitmap(Context ctx, Bitmap b) {
         if (b == null) return null;
+        File tmp = null;
         try {
-            File f = new File(imagesDir(ctx), "img_" + System.currentTimeMillis()
+            File dir = imagesDir(ctx);
+            File f = new File(dir, "img_" + System.currentTimeMillis()
                     + "_" + SEQ.incrementAndGet() + ".jpg");
-            FileOutputStream out = new FileOutputStream(f);
-            b.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out);
-            out.close();
+            tmp = new File(dir, f.getName() + ".tmp");
+            boolean compressed;
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                compressed = b.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out);
+            }
+            if (!compressed) {
+                tmp.delete();
+                return null;
+            }
+            if (!tmp.renameTo(f)) {
+                tmp.delete();
+                return null;
+            }
             return f.getAbsolutePath();
         } catch (Throwable e) {
+            if (tmp != null) tmp.delete();
             return null;
         }
     }
@@ -161,6 +181,7 @@ public final class ChatImages {
     public static String base64(String path) {
         try {
             File f = new File(path);
+            if (!f.isFile() || f.length() <= 0 || f.length() > 4L * 1024L * 1024L) return null;
             byte[] buf = new byte[(int) f.length()];
             FileInputStream in = new FileInputStream(f);
             int off = 0;

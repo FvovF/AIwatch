@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_responses_section">Ответы ассистента</string>
+    <string name="current_chat">Текущий чат</string>
+    <string name="current_chat_description">%1$s, текущий чат</string>
+    <string name="ai_setup_help">Укажите адрес сервиса, модель и ключ API. Затем проверьте подключение и сохраните настройки.</string>
+    <string name="watch_setup_help">Выберите язык и приложение, к которому подключены часы.</string>
     <string name="app_name">AIWatch</string>
     <string name="app_subtitle">ИИ на часах — через телефон</string>
     <string name="key_label">Ключ API</string>
@@ -19,7 +24,8 @@
     <string name="hide_log">Скрыть журнал</string>
 
     <!-- главный экран -->
-    <string name="tg_subscribe">Подпишитесь на Telegram</string>
+    <string name="tg_subscribe">Telegram</string>
+    <string name="cd_telegram">Telegram</string>
     <string name="open_chat">Открыть чат с ИИ</string>
     <string name="cd_ai_chat">Чат с ИИ</string>
     <string name="open_bridge_fmt">Открыть %1$s</string>
@@ -84,7 +90,12 @@
     <string name="chat_default">Чат</string>
     <string name="photo_attached">Фото прикреплено</string>
     <string name="photos_count">Фото: %1$d</string>
-    <string name="max_photos">Можно прикрепить не больше %1$d фото</string>
+    <plurals name="max_photos">
+        <item quantity="one">Можно прикрепить не больше %1$d фото</item>
+        <item quantity="few">Можно прикрепить не больше %1$d фото</item>
+        <item quantity="many">Можно прикрепить не больше %1$d фото</item>
+        <item quantity="other">Можно прикрепить не больше %1$d фото</item>
+    </plurals>
     <string name="delete_which_chat">Удалить какой чат?</string>
     <string name="no_chats">Чатов нет</string>
     <string name="delete">Удалить</string>
@@ -92,7 +103,12 @@
     <string name="delete_confirm">Удалить чат \"%1$s\"? На часах он пропадёт после синхронизации.</string>
     <string name="chats_limit">Лимит чатов</string>
     <string name="chats_limit_msg">Удалится чат \"%1$s\". Продолжить?</string>
-    <string name="max_len">Максимум %1$d символов</string>
+    <plurals name="max_len">
+        <item quantity="one">Максимум %1$d символ</item>
+        <item quantity="few">Максимум %1$d символа</item>
+        <item quantity="many">Максимум %1$d символов</item>
+        <item quantity="other">Максимум %1$d символов</item>
+    </plurals>
     <string name="hello_empty">Задай вопрос</string>
     <string name="empty_chat_hint">Напиши здесь или отправь вопрос с часов.</string>
     <string name="chat_input_hint">Сообщение</string>

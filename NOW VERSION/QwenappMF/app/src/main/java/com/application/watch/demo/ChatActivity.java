@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextWatcher;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -26,6 +27,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -81,6 +84,7 @@ public class ChatActivity extends Activity
         super.onCreate(savedInstanceState);
         try {
             setContentView(R.layout.activity_chat);
+            UiStyle.apply(this, 840);
             msgBox = findViewById(R.id.msg_box);
             msgScroll = findViewById(R.id.msg_scroll);
             input = findViewById(R.id.input);
@@ -132,7 +136,8 @@ public class ChatActivity extends Activity
                     if (len >= PhoneChats.MAX_TEXT && !lengthWarned) {
                         lengthWarned = true;
                         Toast.makeText(ChatActivity.this,
-                                getString(R.string.max_len, PhoneChats.MAX_TEXT),
+                                getResources().getQuantityString(R.plurals.max_len,
+                                        PhoneChats.MAX_TEXT, PhoneChats.MAX_TEXT),
                                 Toast.LENGTH_SHORT).show();
                     } else if (len < PhoneChats.MAX_TEXT) {
                         lengthWarned = false;
@@ -269,6 +274,9 @@ public class ChatActivity extends Activity
             d.findViewById(R.id.sheet_close).setOnClickListener(v -> d.dismiss());
             d.findViewById(R.id.row_new_chat)
                     .setVisibility(deleteMode ? View.GONE : View.VISIBLE);
+            d.findViewById(R.id.row_new_chat).setSelected(chatId.isEmpty());
+            d.findViewById(R.id.new_chat_selected)
+                    .setVisibility(chatId.isEmpty() ? View.VISIBLE : View.GONE);
             // «Новый чат»: пустой id начинает новый чат
             d.findViewById(R.id.row_new_chat).setOnClickListener(v -> {
                 d.dismiss();
@@ -289,23 +297,36 @@ public class ChatActivity extends Activity
                 final String id = c == null ? "" : c.optString("id");
                 final String title = c == null ? getString(R.string.chat_default)
                         : c.optString("title", getString(R.string.chat_default));
+                boolean selected = !id.isEmpty() && id.equals(chatId);
                 TextView tv = new TextView(this);
                 tv.setText(title);
-                tv.setTextSize(15.5f);
-                tv.setTextColor(getColor(R.color.on_surface));
+                tv.setTextSize(16);
+                tv.setMaxLines(2);
+                tv.setEllipsize(TextUtils.TruncateAt.END);
+                tv.setMinHeight(dp(56));
+                tv.setGravity(Gravity.CENTER_VERTICAL);
+                tv.setFocusable(true);
+                tv.setSelected(selected);
+                tv.setTextColor(ContextCompat.getColor(this,
+                        selected ? R.color.on_primary_container : R.color.on_surface));
+                tv.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+                if (selected) {
+                    tv.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_check, 0);
+                    tv.setCompoundDrawablePadding(dp(12));
+                    tv.setContentDescription(getString(R.string.current_chat_description, title));
+                }
                 tv.setPadding(dp(16), dp(14), dp(16), dp(14));
-                // подсветка нажатия, как у остальных строк списка
-                android.util.TypedValue out = new android.util.TypedValue();
-                getTheme().resolveAttribute(android.R.attr.selectableItemBackground, out, true);
-                tv.setBackgroundResource(out.resourceId);
+                tv.setBackgroundResource(R.drawable.bg_chat_row);
                 tv.setOnClickListener(v -> {
                     d.dismiss();
                     if (deleteMode) confirmDelete(id, title);
                     else openChat(id);
                 });
-                list.addView(tv, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT));
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+                rowParams.topMargin = dp(8);
+                list.addView(tv, rowParams);
             }
             d.show();
         } catch (Throwable e) {
@@ -479,7 +500,8 @@ public class ChatActivity extends Activity
     }
 
     private void showImageLimit() {
-        Toast.makeText(this, getString(R.string.max_photos, MAX_PENDING_IMAGES),
+        Toast.makeText(this, getResources().getQuantityString(R.plurals.max_photos,
+                        MAX_PENDING_IMAGES, MAX_PENDING_IMAGES),
                 Toast.LENGTH_SHORT).show();
     }
 
@@ -660,7 +682,7 @@ public class ChatActivity extends Activity
         TextView tv = new TextView(this);
         tv.setText(text);
         tv.setTextSize(13.5f);
-        tv.setTextColor(getColor(R.color.error));
+        tv.setTextColor(ContextCompat.getColor(this, R.color.error));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -750,7 +772,7 @@ public class ChatActivity extends Activity
         hello.setText(getString(R.string.hello_empty));
         hello.setTextSize(23);
         hello.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        hello.setTextColor(getColor(R.color.on_surface));
+        hello.setTextColor(ContextCompat.getColor(this, R.color.on_surface));
         LinearLayout.LayoutParams helloParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -761,7 +783,7 @@ public class ChatActivity extends Activity
         TextView hint = new TextView(this);
         hint.setText(getString(R.string.empty_chat_hint));
         hint.setTextSize(14);
-        hint.setTextColor(getColor(R.color.on_surface_variant));
+        hint.setTextColor(ContextCompat.getColor(this, R.color.on_surface_variant));
         hint.setGravity(Gravity.CENTER);
         hint.setMaxWidth(dp(280));
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
@@ -788,8 +810,9 @@ public class ChatActivity extends Activity
 
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextSize(15.5f);
-        tv.setTextColor(getColor(user ? R.color.on_primary_container : R.color.on_surface));
+        tv.setTextSize(16);
+        tv.setLineSpacing(dp(4), 1f);
+        tv.setTextColor(ContextCompat.getColor(this, user ? R.color.on_primary_container : R.color.on_surface));
         if (user) {
             tv.setBackgroundResource(R.drawable.bg_bubble_user);
             tv.setPadding(dp(14), dp(9), dp(14), dp(9));
@@ -853,8 +876,9 @@ public class ChatActivity extends Activity
         if (text != null && !text.isEmpty()) {
             TextView tv = new TextView(this);
             tv.setText(text);
-            tv.setTextSize(15.5f);
-            tv.setTextColor(getColor(user ? R.color.on_primary_container : R.color.on_surface));
+            tv.setTextSize(16);
+            tv.setLineSpacing(dp(4), 1f);
+            tv.setTextColor(ContextCompat.getColor(this, user ? R.color.on_primary_container : R.color.on_surface));
             tv.setTextIsSelectable(true);
             LinearLayout.LayoutParams tvParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,

@@ -17,44 +17,81 @@
         </div>
       </list-item>
 
-      <list-item class="item tools-item" type="tools">
-        <div class="key tool tool-gap" onclick="addSpace">
-          <text class="tool-icon">{{ spaceIcon }}</text>
-        </div>
-        <div class="key tool tool-gap" onclick="toggleLayout">
-          <text class="tool-icon">{{ layoutLabel }}</text>
-        </div>
-        <div class="key tool" onclick="backspace" onlongpress="clearAll">
-          <image class="backspace-icon" src="/common/backspace-v2.png"></image>
-        </div>
+      <!-- Клавиатура: пол-экрана. Лента букв — в <scroll scroll-x> (как в
+           KeyboardTest) тянется пальцем влево-вправо; служебный ряд —
+           отдельная строка списка под лентой: она не едет вместе с лентой
+           и всегда стоит по центру экрана -->
+      <list-item class="kbp" type="kb" style="height: {{ scrollH }}px">
+        <scroll class="kbscroll" style="height: {{ scrollH }}px" scroll-x="{{true}}" scroll-y="{{false}}">
+          <div class="kbtape" style="width: {{ contentW }}px" if="{{ !num }}">
+            <div class="kbrow">
+              <div class="key" for="{{ row1 }}" style="{{ keyStyle }}" onclick="onKey($item)">
+                <text class="kt" style="{{ fsStyle }}">{{ $item }}</text>
+              </div>
+            </div>
+            <div class="kbrow" style="{{ r2Style }}">
+              <div class="key" for="{{ row2 }}" style="{{ keyStyle }}" onclick="onKey($item)">
+                <text class="kt" style="{{ fsStyle }}">{{ $item }}</text>
+              </div>
+            </div>
+            <div class="kbrow" style="{{ r3Style }}">
+              <div class="key" for="{{ row3 }}" style="{{ keyStyle }}" onclick="onKey($item)">
+                <text class="kt" style="{{ fsStyle }}">{{ $item }}</text>
+              </div>
+            </div>
+          </div>
+
+          <div class="kbtape" style="width: {{ contentW }}px" else>
+            <div class="kbrow">
+              <div class="key" for="{{ numRow1 }}" style="{{ keyStyle }}" onclick="onKey($item)">
+                <text class="kt" style="{{ fsStyle }}">{{ $item }}</text>
+              </div>
+            </div>
+            <div class="kbrow" style="{{ r2Style }}">
+              <div class="key" for="{{ numRow2 }}" style="{{ keyStyle }}" onclick="onKey($item)">
+                <text class="kt" style="{{ fsStyle }}">{{ $item }}</text>
+              </div>
+            </div>
+            <div class="kbrow" style="{{ r3Style }}">
+              <div class="key" for="{{ numRow3 }}" style="{{ keyStyle }}" onclick="onKey($item)">
+                <text class="kt" style="{{ fsStyle }}">{{ $item }}</text>
+              </div>
+            </div>
+          </div>
+        </scroll>
       </list-item>
 
-      <list-item class="row keypad" type="pad" for="{{padRows}}">
-        <div class="key letter" onclick="onPad($idx, 0)">
-          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c0 }}</text>
+      <list-item class="kbp" type="kbbar" style="height: {{ barH }}px">
+        <div class="bar" if="{{ !num }}">
+          <div class="key fn" style="{{ barStyle }}" onclick="onNum">
+            <text class="kt" style="{{ bfsStyle }}">123</text>
+          </div>
+          <div class="key fn" style="{{ barStyle }}" onclick="toggleLayout">
+            <text class="kt" style="{{ bfsStyle }}">{{ layout === "ru" ? "en" : "ru" }}</text>
+          </div>
+          <div class="key space" style="{{ barStyle }}" onclick="addSpace">
+            <image class="space-icon" style="{{ spIconStyle }}" src="/common/space-v3.png"></image>
+          </div>
+          <div class="key fn" style="{{ barStyle }}" onclick="backspace" onlongpress="clearAll">
+            <image class="backspace-icon" style="{{ bsIconStyle }}" src="/common/backspace-v4.png"></image>
+          </div>
         </div>
-        <div class="key letter" onclick="onPad($idx, 1)">
-          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c1 }}</text>
-        </div>
-        <div class="key letter letter-last" onclick="onPad($idx, 2)">
-          <text class="{{ $item.big ? 'letter-big' : 'letter-icon' }}">{{ $item.c2 }}</text>
-        </div>
-      </list-item>
 
-      <list-item class="row keypad" type="num" for="{{numRows}}">
-        <div class="key letter" onclick="addLetter($item.c0)">
-          <text class="letter-big">{{ $item.c0 }}</text>
-        </div>
-        <div class="key letter" onclick="addLetter($item.c1)">
-          <text class="letter-big">{{ $item.c1 }}</text>
-        </div>
-        <div class="key letter letter-last" onclick="addLetter($item.c2)">
-          <text class="letter-big">{{ $item.c2 }}</text>
+        <div class="bar" else>
+          <div class="key fn" style="{{ barStyle }}" onclick="onAbc">
+            <text class="kt" style="{{ bfsStyle }}">abc</text>
+          </div>
+          <div class="key space" style="{{ barStyle }}" onclick="addSpace">
+            <image class="space-icon" style="{{ spIconStyle }}" src="/common/space-v3.png"></image>
+          </div>
+          <div class="key fn" style="{{ barStyle }}" onclick="backspace" onlongpress="clearAll">
+            <image class="backspace-icon" style="{{ bsIconStyle }}" src="/common/backspace-v4.png"></image>
+          </div>
         </div>
       </list-item>
 
       <list-item class="item footer-item" type="footer">
-        <text class="footer">tg @FvovFt · v70</text>
+        <text class="footer">tg @FvovFt · v95</text>
       </list-item>
     </list>
 
@@ -65,22 +102,23 @@
 import router from "@system.router"
 import device from "@system.device"
 
-// клавиатура как на кнопочном телефоне: 4 строки × 3 столбца.
-// русская: 11 групп по 3 буквы + знаки препинания;
-// английская: 26 букв — 8 групп по 3 (A…X) + группа YZ из двух букв,
-// знаки «.!?» на своём месте, последние 2 ячейки сетки пустые
-const GROUPS_RU = [
-  ["А", "Б", "В"], ["Г", "Д", "Е"], ["Ё", "Ж", "З"],
-  ["И", "Й", "К"], ["Л", "М", "Н"], ["О", "П", "Р"],
-  ["С", "Т", "У"], ["Ф", "Х", "Ц"], ["Ч", "Ш", "Щ"],
-  ["Ъ", "Ы", "Ь"], ["Э", "Ю", "Я"], [".", "!", "?"]
+// ЙЦУКЕН/QWERTY, только нижний регистр. Широкая лента в горизонтальном
+// <scroll scroll-x> — тянется влево-вправо, как в KeyboardTest. Цифры и
+// знаки — те же, что были в старой цифровой панели: 1-0, ,%+-*/() и xy=|^√
+const ROWS_RU = [
+  ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х", "ъ"],
+  ["ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э"],
+  ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю", "ё"]
 ]
-
-const GROUPS_EN = [
-  ["A", "B", "C"], ["D", "E", "F"], ["G", "H", "I"],
-  ["J", "K", "L"], ["M", "N", "O"], ["P", "Q", "R"],
-  ["S", "T", "U"], ["V", "W", "X"], ["Y", "Z"],
-  [".", "!", "?"], null, null
+const ROWS_EN = [
+  ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+  ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+  ["z", "x", "c", "v", "b", "n", "m"]
+]
+const ROWS_NUM = [
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+  [",", "%", "+", "-", "*", "/", "(", ")"],
+  ["x", "y", "=", "|", "^", "√"]
 ]
 const MAX_LEN = 300
 
@@ -92,12 +130,25 @@ export default {
 
   private: {
     input: "",
-    padRows: [],
-    numRows: [],
-    selectedRow: null,
-    spaceIcon: '"  "',
+    num: false,
     layout: "ru", // раскладка по умолчанию всегда русская
-    layoutLabel: "ru"
+    row1: ROWS_RU[0],
+    row2: ROWS_RU[1],
+    row3: ROWS_RU[2],
+    numRow1: ROWS_NUM[0],
+    numRow2: ROWS_NUM[1],
+    numRow3: ROWS_NUM[2],
+    contentW: 380,
+    kbH: 200,
+    scrollH: 185,
+    barH: 67,
+    keyStyle: "width:26px;height:40px;border-radius:20px",
+    barStyle: "width:42px;height:42px;border-radius:21px",
+    spIconStyle: "width:25px;height:11px",
+    fsStyle: "font-size:16px",
+    sfsStyle: "font-size:12px",
+    r2Style: "margin-left:15px",
+    r3Style: "margin-left:30px"
   },
 
   // ширина строки набранного текста: от ширины экрана устройства (@system.device
@@ -141,82 +192,110 @@ export default {
     // настоящая ширина экрана — из системы; не ответила или старая прошивка
     // без @system.device — остаётся Band 10 (192)
     this._screenW = 0
+    this._screenH = 0
     try {
       device.getInfo({
         success: d => {
-          const w = d && d.screen && d.screen.width
+          const s = d && d.screen ? d.screen : d
+          const w = s && s.width
+          const h = s && s.height
           if (w > 40) this._screenW = w
+          if (h > 40) this._screenH = h
+          this.buildKb()
         },
         fail: () => {}
       })
     } catch (e) {}
 
-    // цифры, знаки математики и скобки — всё по 3 в ряд
-    this.numRows = [
-      ["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"],
-      ["0", ",", "%"], ["+", "-", "*"], ["/", "(", ")"],
-      ["x", "y", "="], ["|", "^", "√"]
-    ].map(row => ({ c0: row[0], c1: row[1], c2: row[2] }))
-    this.padRows = [0, 1, 2, 3].map(() => ({ c0: "", c1: "", c2: "", big: false }))
-    this.buildPad()
+    this.buildKb()
   },
 
-  // текущая сетка групп по раскладке
-  grid() {
-    return this.layout === "ru" ? GROUPS_RU : GROUPS_EN
+  // размеры клавиатуры: пол-экрана в высоту; 6 клавиш в ряд всегда влезают
+  // в ширину экрана. Все размеры собираются в готовые строки стилей — по
+  // одному биндингу на style (прошивка ломается на двух биндингах в одном)
+  buildKb() {
+    const w = this._screenW > 40 ? this._screenW : 192
+    const h = this._screenH > 40 ? this._screenH : 490
+
+    this.kbH = Math.round(h / 2)
+    // круглые клавиши как на эталонных скринах: ~3,5 штуки по ширине,
+    // почти вплотную; высота не должна вылезать из пол-экрана
+    const keyW = Math.round(w / 3.4) - 2
+    const keyH = Math.min(keyW, Math.floor((this.kbH - 40) / 4))
+    this.scrollH = 3 * (keyH + 8) + 8
+    this.barH = this.kbH - this.scrollH
+    const keyR = Math.round(keyH / 2)
+    const fs = Math.max(16, Math.round(keyH * 0.5))
+    const sfs = Math.max(13, Math.round(fs * 0.75))
+
+    const pitch = keyW + 2
+    const fnW = keyW
+    // нижний ряд ровно до правого края экрана: 3 узких клавиши + длинный space
+    let spaceW = Math.round(w - 12) - fnW * 3 - 16
+    if (spaceW < fnW) { spaceW = fnW }
+    this.setContentW()
+
+    this.keyStyle = "width:" + keyW + "px;height:" + keyH + "px;border-radius:" + keyR + "px"
+    // нижний ряд: четыре одинаковые круглые клавиши, ряд занимает всю
+    // ширину экрана от края до края
+    const barW = Math.floor((w - 4) / 4) - 2
+    const barH = Math.min(barW, keyH)
+    const barR = Math.round(barH / 2)
+    this.barStyle = "width:" + barW + "px;height:" + barH + "px;border-radius:" + barR + "px"
+    // значок стирания — PNG 100x80, пропорции родные
+    const ih = Math.round(barH * 0.45)
+    this.bsIconStyle = "width:" + Math.round(ih * 100 / 80) + "px;height:" + ih + "px"
+    this.bfsStyle = "font-size:" + Math.max(13, Math.round(barH * 0.38)) + "px"
+    // значок пробела — PNG 112x48 (скруглённая скобка)
+    const sih = Math.max(8, Math.round(barH * 0.26))
+    this.spIconStyle = "width:" + Math.round(sih * 112 / 48) + "px;height:" + sih + "px"
+    this.fsStyle = "font-size:" + fs + "px"
+    this.sfsStyle = "font-size:" + sfs + "px"
+    this.r2Style = "margin-left:" + Math.round(pitch / 2) + "px"
+    this.r3Style = "margin-left:" + pitch + "px"
+
+    this.buildRows()
   },
 
-  // до выбора: группы по сетке слева направо, сверху вниз;
-  // после выбора группы: в её строке отдельные буквы, остальные ячейки пустые.
-  // мутируем существующие объекты строк — Vela тогда обновляет только тексты,
-  // а не перерисовывает всю клавиатуру заново
-  buildPad() {
-    const grid = this.grid()
-    const sel = this.selectedRow
-    for (let r = 0; r < 4; r++) {
-      const row = this.padRows[r]
-      const chosen = sel && sel.row === r ? grid[sel.row * 3 + sel.col] : null
-      row.big = !!chosen
-      for (let c = 0; c < 3; c++) {
-        const group = grid[r * 3 + c]
-        // Развёрнутая группа занимает все три колонки, включая пустые
-        // ячейки исходной сетки (английская группа .!? рядом с null).
-        const val = chosen ? chosen[c] || "" : group ? group.join("") : ""
-        if (row["c" + c] !== val) row["c" + c] = val
-      }
-    }
+  // ширина ленты под текущий режим: русская 12 клавиш, английская
+  // и цифровая — 10, иначе в конце ленты остаётся пустой «хвост»
+  setContentW() {
+    const w = this._screenW > 40 ? this._screenW : 192
+    const pitch = Math.round(w / 3.4) - 2 + 2
+    const src = this.num ? ROWS_NUM : this.layout === "ru" ? ROWS_RU : ROWS_EN
+    this.contentW = src[0].length * pitch + 8
   },
 
-  onPad(row, col) {
-    const grid = this.grid()
-    if (this.selectedRow && this.selectedRow.row === row) {
-      // буква идёт из ВЫБРАННОЙ группы по индексу нажатой колонки,
-      // а не из группы той колонки, по которой нажали. Проверка cell
-      // здесь не нужна: развёрнутые буквы могут стоять и в null-ячейках
-      // сетки (.!? в английской раскладке стоит слева, рядом пусто)
-      const chosen = grid[row * 3 + this.selectedRow.col]
-      const letter = chosen[col]
-      if (letter) this.addLetter(letter)
-      this.selectedRow = null
-    } else {
-      const cell = grid[row * 3 + col]
-      if (!cell) return // пустая ячейка — некликабельная
-      this.selectedRow = { row, col }
-    }
-    this.buildPad()
+  // обновить ряды под текущую раскладку
+  buildRows() {
+    const rows = this.num ? ROWS_NUM : this.layout === "ru" ? ROWS_RU : ROWS_EN
+    this.row1 = rows[0]
+    this.row2 = rows[1]
+    this.row3 = rows[2]
   },
 
-  // переключение ru/en: открытая группа закрывается
+  onKey(k) {
+    if (!k || this.input.length >= MAX_LEN) return
+    this.input += k
+  },
+
+  // переключение ru/en
   toggleLayout() {
     this.layout = this.layout === "ru" ? "en" : "ru"
-    this.layoutLabel = this.layout
-    this.selectedRow = null
-    this.buildPad()
+    this.setContentW()
+    this.buildRows()
   },
 
-  addLetter(letter) {
-    if (!letter || this.input.length >= MAX_LEN) return
-    this.input += letter
+  onNum() {
+    this.num = true
+    this.setContentW()
+    this.buildRows()
+  },
+
+  onAbc() {
+    this.num = false
+    this.setContentW()
+    this.buildRows()
   },
 
   addSpace() {
@@ -331,11 +410,6 @@ export default {
   padding-right: 12px;
 }
 
-.keypad {
-  padding-left: 2px;
-  padding-right: 2px;
-}
-
 .send-item {
   height: 84px;
   padding-top: 20px;
@@ -353,18 +427,6 @@ export default {
   align-items: center;
   border-radius: 32px;
   background-color: #B55F43;
-}
-
-.tool-icon {
-  font-size: 30px;
-  font-weight: bold;
-  color: #ffffff;
-  text-align: center;
-}
-
-.backspace-icon {
-  width: 38px;
-  height: 30px;
 }
 
 .send-arrow {
@@ -407,61 +469,61 @@ export default {
   text-align: left;
 }
 
-.tools-item {
-  height: 94px;
-  padding-left: 4px;
-  padding-right: 4px;
+.kbp {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.kbscroll {
+}
+
+.grow {
+  flex: 1;
+}
+
+.space-icon {
+  object-fit: contain;
+}
+
+.bar {
+  width: 100%;
   flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.kbtape {
+  flex-direction: column;
   align-items: flex-start;
+  padding-left: 4px;
+}
+
+.kbrow {
+  flex-direction: row;
+  margin-top: 8px;
 }
 
 .key {
+  margin: 0 1px;
   justify-content: center;
   align-items: center;
-  border-radius: 22px;
   background-color: #292827;
+  border: 1px solid #55524e;
 }
 
-.tool {
-  flex: 1;
-  height: 66px;
-  margin-top: 14px;
-  margin-bottom: 14px;
+.fn {
+  background-color: #1f1e1d;
 }
 
-.tool-gap {
-  margin-right: 12px;
-}
-
-.row {
-  height: 80px;
-  flex-direction: row;
-  align-items: center;
-}
-
-.letter {
-  flex: 1;
-  height: 72px;
-  margin-right: 6px;
-  margin-bottom: 8px;
-}
-
-.letter-last {
-  margin-right: 0;
-}
-
-.letter-icon {
-  font-size: 22px;
-  font-weight: bold;
+.kt {
   color: #ffffff;
+  font-weight: bold;
   text-align: center;
 }
 
-.letter-big {
-  font-size: 30px;
-  font-weight: bold;
-  color: #ffffff;
-  text-align: center;
+.kt-dim {
+  color: #8a857b;
 }
 
 .footer-item {

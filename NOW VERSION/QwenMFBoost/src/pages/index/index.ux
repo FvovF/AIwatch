@@ -21,7 +21,7 @@
            KeyboardTest) тянется пальцем влево-вправо; служебный ряд —
            отдельная строка списка под лентой: она не едет вместе с лентой
            и всегда стоит по центру экрана -->
-      <list-item class="kbp" type="kb" style="height: {{ scrollH }}px">
+      <list-item class="kbp" type="kb" style="height: {{ scrollH }}px" if="{{ !math }}">
         <scroll class="kbscroll" style="height: {{ scrollH }}px" scroll-x="{{true}}" scroll-y="{{false}}">
           <div class="kbtape" style="width: {{ contentW }}px">
             <div class="kbrow">
@@ -43,6 +43,49 @@
         </scroll>
       </list-item>
 
+      <!-- Знаки и цифры: панель режима «математика» вместо буквенной
+           клавиатуры, 4 клавиши в ряд. Обычные строки списка — листается
+           вместе со страницей -->
+      <list-item class="kbp" type="syms" style="height: {{ symsH }}px" if="{{ math }}">
+        <div class="syms">
+          <div class="kbrow">
+            <div class="key" for="{{ symRow1 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow2 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow3 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow4 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow5 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow6 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow7 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+        </div>
+      </list-item>
+
       <list-item class="kbp" type="kbbar" style="height: {{ barH }}px">
         <div class="bar">
           <div class="{{ $item.cls }}" for="{{ barKeys }}" tid="id" style="{{ $item.style }}" onclick="onBarKey($item)" onlongpress="onBarLong($item)">
@@ -52,8 +95,14 @@
         </div>
       </list-item>
 
+      <list-item class="item toggle-item" type="toggle">
+        <div class="toggle" onclick="toggleMath">
+          <text class="toggle-text">{{ math ? "abc" : "123" }}</text>
+        </div>
+      </list-item>
+
       <list-item class="item footer-item" type="footer">
-        <text class="footer">tg @FvovFt · v103</text>
+        <text class="footer">tg @FvovFt · v107</text>
       </list-item>
     </list>
 
@@ -66,7 +115,7 @@ import device from "@system.device"
 
 // ЙЦУКЕН/QWERTY, только нижний регистр. Широкая лента в горизонтальном
 // <scroll scroll-x> — тянется влево-вправо, как в KeyboardTest. Цифры и
-// знаки — те же, что были в старой цифровой панели: 1-0, ,%+-*/() и xy=|^√
+// знаки — в отдельной панели SYM_ROWS ниже
 const ROWS_RU = [
   ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х", "ъ"],
   ["ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э"],
@@ -77,10 +126,15 @@ const ROWS_EN = [
   ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
   ["z", "x", "c", "v", "b", "n", "m"]
 ]
-const ROWS_NUM = [
-  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-  [",", "%", "+", "-", "*", "/", "(", ")"],
-  ["x", "y", "=", "|", "^", "√"]
+// знаки и цифры — отдельная панель под буквенной клавиатурой, 4 клавиши в ряд
+const SYM_ROWS = [
+  ["1", "2", "3", "4"],
+  ["5", "6", "7", "8"],
+  ["9", "0", ".", ","],
+  ["!", "?", ":", ";"],
+  ["+", "-", "*", "/"],
+  ["(", ")", "=", "%"],
+  ["^", "|", "√", "x"]
 ]
 const MAX_LEN = 300
 
@@ -120,11 +174,18 @@ export default {
 
   private: {
     input: "",
-    num: false,
+    math: false, // false — буквенная клавиатура, true — панель знаков и цифр
     layout: "ru", // раскладка по умолчанию всегда русская
     row1: ROWS_RU[0],
     row2: ROWS_RU[1],
     row3: ROWS_RU[2],
+    symRow1: SYM_ROWS[0],
+    symRow2: SYM_ROWS[1],
+    symRow3: SYM_ROWS[2],
+    symRow4: SYM_ROWS[3],
+    symRow5: SYM_ROWS[4],
+    symRow6: SYM_ROWS[5],
+    symRow7: SYM_ROWS[6],
     contentW: 680,
     kbH: 245,
     scrollH: 185,
@@ -139,6 +200,9 @@ export default {
     fsStyle: "font-size:26px",
     r2Style: "margin-left:28px",
     r3Style: "margin-left:56px",
+    symStyle: "width:45px;height:45px;border-radius:23px;background-color:" + KEY_BG + ";border-color:" + KEY_BORDER,
+    symFsStyle: "font-size:21px",
+    symsH: 379,
     displayH: DISPLAY_H,
     displayItemH: DISPLAY_ITEM_H
   },
@@ -179,15 +243,11 @@ export default {
       return n * LINE_H + (this.input.length % 2)
     },
 
-    // клавиши нижнего ряда: буквенный режим — 123/en/пробел/стирать,
-    // цифровой — abc/пробел/стирать. Один список на оба режима, чтобы
-    // разметка не расходилась
+    // клавиши нижнего ряда: в буквах — раскладка (en/ru), пробел, стирать;
+    // в математике клавиша раскладки не нужна — только пробел и стирать
     barKeys() {
       const keys = []
-      if (this.num) {
-        keys.push({ id: "abc", cls: "key fn", text: "abc", style: this.barStyle })
-      } else {
-        keys.push({ id: "num", cls: "key fn", text: "123", style: this.barStyle })
+      if (!this.math) {
         keys.push({ id: "layout", cls: "key fn", text: this.layout === "ru" ? "en" : "ru", style: this.barStyle })
       }
       keys.push({ id: "space", cls: "key fn", icon: "/common/space-v3.png", iconStyle: this.spIconStyle, style: this.barStyle })
@@ -213,9 +273,10 @@ export default {
     try {
       device.getInfo({
         success: d => {
-          const s = d && d.screen ? d.screen : d
-          const w = s && s.width
-          const h = s && s.height
+          // Vela отдаёт screenWidth/screenHeight; вложенный screen — на случай
+          // другой реализации интерфейса
+          const w = d && (d.screenWidth || (d.screen && d.screen.width))
+          const h = d && (d.screenHeight || (d.screen && d.screen.height))
           if (w > 40) this._screenW = w
           if (h > 40) this._screenH = h
           this.buildKb()
@@ -286,20 +347,28 @@ export default {
     this.fsStyle = "font-size:" + fs + "px"
     this.r2Style = "margin-left:" + Math.round(pitch / 2) + "px"
     this.r3Style = "margin-left:" + pitch + "px"
+    // панель знаков: 4 круглые клавиши в ряд, как у нижнего ряда, но фон
+    // буквенных клавиш; высота — по числу строк
+    const symKeyW = Math.floor((w - 4) / 4) - 2
+    const symKeyH = symKeyW
+    const symKeyR = Math.round(symKeyH / 2)
+    this.symStyle = "width:" + symKeyW + "px;height:" + symKeyH + "px;border-radius:" + symKeyR + "px;background-color:" + KEY_BG + ";border-color:" + KEY_BORDER
+    this.symFsStyle = "font-size:" + Math.max(KEY_FS_MIN, Math.round(symKeyH * 0.46)) + "px"
+    this.symsH = SYM_ROWS.length * (symKeyH + 8) + 8
 
     this.buildRows()
   },
 
-  // ширина ленты под текущий режим: русская 12 клавиш, английская
-  // и цифровая — 10, иначе в конце ленты остаётся пустой «хвост»
+  // ширина ленты под текущую раскладку: русская 12 клавиш, английская —
+  // 10, иначе в конце ленты остаётся пустой «хвост»
   setContentW() {
-    const src = this.num ? ROWS_NUM : this.layout === "ru" ? ROWS_RU : ROWS_EN
+    const src = this.layout === "ru" ? ROWS_RU : ROWS_EN
     this.contentW = src[0].length * this._pitch + 8
   },
 
   // обновить ряды под текущую раскладку
   buildRows() {
-    const rows = this.num ? ROWS_NUM : this.layout === "ru" ? ROWS_RU : ROWS_EN
+    const rows = this.layout === "ru" ? ROWS_RU : ROWS_EN
     this.row1 = rows[0]
     this.row2 = rows[1]
     this.row3 = rows[2]
@@ -310,12 +379,10 @@ export default {
     this.input += k
   },
 
-  // нижний ряд: одна разметка на оба режима, действие — по id клавиши
+  // нижний ряд: действие — по id клавиши
   onBarKey(item) {
     if (!item) return
-    if (item.id === "num") this.onNum()
-    else if (item.id === "abc") this.onAbc()
-    else if (item.id === "layout") this.toggleLayout()
+    if (item.id === "layout") this.toggleLayout()
     else if (item.id === "space") this.addSpace()
     else if (item.id === "back") this.backspace()
   },
@@ -324,21 +391,14 @@ export default {
     if (item && item.id === "back") this.clearAll()
   },
 
+  // переключение «буквы ↔ математика»: на экране всегда только одна панель
+  toggleMath() {
+    this.math = !this.math
+  },
+
   // переключение ru/en
   toggleLayout() {
     this.layout = this.layout === "ru" ? "en" : "ru"
-    this.setContentW()
-    this.buildRows()
-  },
-
-  onNum() {
-    this.num = true
-    this.setContentW()
-    this.buildRows()
-  },
-
-  onAbc() {
-    this.num = false
     this.setContentW()
     this.buildRows()
   },
@@ -547,6 +607,11 @@ export default {
   padding-left: 4px;
 }
 
+.syms {
+  flex-direction: column;
+  align-items: center;
+}
+
 .kbrow {
   flex-direction: row;
   margin-top: 8px;
@@ -567,6 +632,31 @@ export default {
 .kt {
   color: #ffffff;
   font-weight: bold;
+  text-align: center;
+}
+
+.toggle-item {
+  height: 46px;
+  padding-top: 6px;
+  justify-content: center;
+  align-items: center;
+}
+
+.toggle {
+  height: 40px;
+  padding-left: 22px;
+  padding-right: 22px;
+  border-radius: 20px;
+  background-color: #1f1e1d;
+  border: 1px solid #55524e;
+  justify-content: center;
+  align-items: center;
+}
+
+.toggle-text {
+  font-size: 17px;
+  font-weight: bold;
+  color: #ffffff;
   text-align: center;
 }
 

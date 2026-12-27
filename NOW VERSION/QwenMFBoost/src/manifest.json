@@ -1,8 +1,8 @@
 {
   "package": "com.application.watch.demo",
   "name": "Claude",
-  "versionName": "3.2.2",
-  "versionCode": 107,
+  "versionName": "3.2.3",
+  "versionCode": 119,
   "minPlatformVersion": 1000,
   "icon": "/common/logo.png",
   "deviceTypeList": [

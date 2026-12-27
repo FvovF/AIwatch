@@ -15,7 +15,7 @@ npm run release
 ```
 
 При изменении PNG-иконки отправки обязательно меняйте имя файла (например,
-`send-arrow-v71.png` → `send-arrow-v72.png`) и ссылку на него в
+`send-plane-v118.png` → `send-plane-v119.png`) и ссылку на него в
 `src/pages/index/index.ux`: часы кэшируют ресурсы по имени файла.
 
 ### 4. 代码规范化配置

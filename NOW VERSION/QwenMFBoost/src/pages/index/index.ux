@@ -4,7 +4,7 @@
       <list-item class="item send-item" type="send">
         <div class="send" onclick="onSend">
           <!-- PNG-стрелка не зависит от наличия глифа в шрифте часов. -->
-          <image if="{{ input }}" class="send-arrow" src="/common/send-arrow-v73.png"></image>
+          <image if="{{ input }}" class="send-arrow" src="/common/send-plane-v118.png"></image>
           <text if="{{ !input }}" class="send-icon">В чат</text>
         </div>
       </list-item>
@@ -44,7 +44,7 @@
       </list-item>
 
       <!-- Знаки и цифры: панель режима «математика» вместо буквенной
-           клавиатуры, 4 клавиши в ряд. Обычные строки списка — листается
+           клавиатуры, 3 клавиши в ряд. Обычные строки списка — листается
            вместе со страницей -->
       <list-item class="kbp" type="syms" style="height: {{ symsH }}px" if="{{ math }}">
         <div class="syms">
@@ -83,6 +83,16 @@
               <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
             </div>
           </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow8 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
+          <div class="kbrow">
+            <div class="key" for="{{ symRow9 }}" style="{{ symStyle }}" onclick="onKey($item)">
+              <text class="kt" style="{{ symFsStyle }}">{{ $item }}</text>
+            </div>
+          </div>
         </div>
       </list-item>
 
@@ -102,7 +112,7 @@
       </list-item>
 
       <list-item class="item footer-item" type="footer">
-        <text class="footer">tg @FvovFt · v107</text>
+        <text class="footer">tg @FvovFt · v119</text>
       </list-item>
     </list>
 
@@ -126,15 +136,18 @@ const ROWS_EN = [
   ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
   ["z", "x", "c", "v", "b", "n", "m"]
 ]
-// знаки и цифры — отдельная панель под буквенной клавиатурой, 4 клавиши в ряд
+// знаки и цифры — отдельная панель под буквенной клавиатурой, 3 клавиши в ряд:
+// сначала цифры, потом знаки действий, потом знаки препинания
 const SYM_ROWS = [
-  ["1", "2", "3", "4"],
-  ["5", "6", "7", "8"],
-  ["9", "0", ".", ","],
-  ["!", "?", ":", ";"],
-  ["+", "-", "*", "/"],
-  ["(", ")", "=", "%"],
-  ["^", "|", "√", "x"]
+  ["1", "2", "3"],
+  ["4", "5", "6"],
+  ["7", "8", "9"],
+  ["0", "+", "-"],
+  ["*", "/", "="],
+  ["(", ")", "^"],
+  ["√", "%", "|"],
+  ["x", "!", "?"],
+  [":", ".", ","]
 ]
 const MAX_LEN = 300
 
@@ -152,6 +165,7 @@ const KEY_H_DIV = 4 // 4 ряда клавиш в пол-экрана
 const KEY_H_PAD = 40 // запас по высоте на отступы рядов
 const KEY_FS = 0.5 // буква клавиши от её высоты
 const KEY_FS_MIN = 16
+const KEY_R = 0.32 // скругление квадратной клавиши от её стороны
 const BAR_FS = 0.38 // подпись нижнего ряда от высоты клавиши
 const BAR_FS_MIN = 13
 const BS_ICON_H = 0.45 // высота иконки backspace от высоты клавиши
@@ -164,7 +178,6 @@ const SP_ICON_MIN_H = 8
 // подсветки нет, лишних перерисовок тоже
 const KEY_BG = "#292827" // фон буквенной клавиши
 const FN_BG = "#1f1e1d" // фон клавиш нижнего ряда
-const KEY_BORDER = "#55524e" // рамка клавиши
 
 export default {
   // chatId приходит из списка чатов; пустой — новый чат, создаётся при отправке
@@ -186,23 +199,24 @@ export default {
     symRow5: SYM_ROWS[4],
     symRow6: SYM_ROWS[5],
     symRow7: SYM_ROWS[6],
-    contentW: 680,
-    kbH: 245,
+    symRow8: SYM_ROWS[7],
+    symRow9: SYM_ROWS[8],
+    contentW: 644,
     scrollH: 185,
-    barH: 60,
+    barH: 68,
     // стартовые размеры — как на Band 10 (192×490): клавиатура сразу
     // правильная, реальные размеры экрана уточняет buildKb
-    keyStyle: "width:54px;height:51px;border-radius:26px;background-color:" + KEY_BG + ";border-color:" + KEY_BORDER,
-    barStyle: "width:45px;height:45px;border-radius:23px;background-color:" + FN_BG + ";border-color:" + KEY_BORDER,
-    spIconStyle: "width:28px;height:12px",
-    bsIconStyle: "width:25px;height:20px",
-    bfsStyle: "font-size:17px",
+    keyStyle: "width:51px;height:51px;border-radius:16px;background-color:" + KEY_BG,
+    barStyle: "width:60px;height:60px;border-radius:19px;background-color:" + FN_BG,
+    spIconStyle: "width:37px;height:16px",
+    bsIconStyle: "width:34px;height:27px",
+    bfsStyle: "font-size:23px",
     fsStyle: "font-size:26px",
-    r2Style: "margin-left:28px",
-    r3Style: "margin-left:56px",
-    symStyle: "width:45px;height:45px;border-radius:23px;background-color:" + KEY_BG + ";border-color:" + KEY_BORDER,
-    symFsStyle: "font-size:21px",
-    symsH: 379,
+    r2Style: "margin-left:27px",
+    r3Style: "margin-left:53px",
+    symStyle: "width:60px;height:60px;border-radius:19px;background-color:" + KEY_BG,
+    symFsStyle: "font-size:28px",
+    symsH: 620,
     displayH: DISPLAY_H,
     displayItemH: DISPLAY_ITEM_H
   },
@@ -235,12 +249,13 @@ export default {
       return shown.join("\n")
     },
 
-    // невидимая обёртка текста: +1px по чётности длины ввода. list
-    // перерисовывает элемент только при смене высоты/стиля — смена высоты
-    // ОБЁРТКИ заставляет перекрашиваться текст внутри, а само окно не дёргается
+    // невидимая обёртка текста: высота всегда на DISPLAY_MAX_LINES строк +1px
+    // по чётности длины ввода. list перерисовывает элемент только при смене
+    // высоты/стиля — смена высоты ОБЁРТКИ заставляет перекрашиваться текст
+    // внутри, а само окно не дёргается. Запас в 3 строки — чтобы текст не
+    // обрезался, даже если переносов окажется больше, чем насчитали
     displayWrapH() {
-      const n = Math.min(this.lines.length, DISPLAY_MAX_LINES)
-      return n * LINE_H + (this.input.length % 2)
+      return DISPLAY_MAX_LINES * LINE_H + (this.input.length % 2)
     },
 
     // клавиши нижнего ряда: в буквах — раскладка (en/ru), пробел, стирать;
@@ -262,7 +277,7 @@ export default {
     this._screenW = 0
     this._screenH = 0
     this._kbBuilt = false
-    this._pitch = 56
+    this._pitch = 53
     this._sending = false
     // страховка: если @system.device не ответил за 400 мс — строим клавиатуру
     // по константам Band 10, чтобы она не осталась пустой
@@ -298,9 +313,10 @@ export default {
     }
   },
 
-  // размеры клавиатуры: пол-экрана в высоту; 6 клавиш в ряд всегда влезают
-  // в ширину экрана. Все размеры собираются в готовые строки стилей — по
-  // одному биндингу на style (прошивка ломается на двух биндингах в одном)
+  // размеры клавиатуры: пол-экрана в высоту, квадратные клавиши ~3,4 в
+  // ширину экрана, лента букв листается вбок. Все размеры собираются в
+  // готовые строки стилей — по одному биндингу на style (прошивка ломается
+  // на двух биндингах в одном)
   buildKb() {
     if (this._kbTimer) {
       clearTimeout(this._kbTimer)
@@ -314,14 +330,14 @@ export default {
     const w = this._screenW > 40 ? this._screenW : 192
     const h = this._screenH > 40 ? this._screenH : 490
 
-    this.kbH = Math.round(h / 2)
-    // круглые клавиши как на эталонных скринах: ~3,5 штуки по ширине,
-    // почти вплотную; высота не должна вылезать из пол-экрана
-    const keyW = Math.round(w / KEY_W_DIV) - 2
-    const keyH = Math.min(keyW, Math.floor((this.kbH - KEY_H_PAD) / KEY_H_DIV))
+    const kbH = Math.round(h / 2)
+    // квадратные клавиши: ~3,5 штуки по ширине, почти вплотную; высота не
+    // должна вылезать из пол-экрана. Клавиша — квадрат (ширина равна высоте)
+    const maxW = Math.round(w / KEY_W_DIV) - 2
+    const keyH = Math.min(maxW, Math.floor((kbH - KEY_H_PAD) / KEY_H_DIV))
+    const keyW = keyH
     this.scrollH = 3 * (keyH + 8) + 8
-    this.barH = this.kbH - this.scrollH
-    const keyR = Math.round(keyH / 2)
+    const keyR = Math.round(keyH * KEY_R)
     const fs = Math.max(KEY_FS_MIN, Math.round(keyH * KEY_FS))
 
     const pitch = keyW + 2
@@ -329,14 +345,15 @@ export default {
     this.setContentW()
 
     const keyBase = "width:" + keyW + "px;height:" + keyH + "px;border-radius:" + keyR + "px"
-    this.keyStyle = keyBase + ";background-color:" + KEY_BG + ";border-color:" + KEY_BORDER
-    // нижний ряд: четыре одинаковые круглые клавиши, ряд занимает всю
-    // ширину экрана от края до края
-    const barKeyW = Math.floor((w - 4) / 4) - 2
-    const barKeyH = Math.min(barKeyW, keyH)
-    const barKeyR = Math.round(barKeyH / 2)
+    this.keyStyle = keyBase + ";background-color:" + KEY_BG
+    // нижний ряд: три квадратные клавиши в ряд, как у панели знаков — крупнее
+    // буквенных; высота ряда = клавиша + отступ сверху (margin-top 8 у .bar)
+    const barKeyW = Math.floor((w - 4) / 3) - 2
+    const barKeyH = barKeyW
+    this.barH = 8 + barKeyH
+    const barKeyR = Math.round(barKeyH * KEY_R)
     const barBase = "width:" + barKeyW + "px;height:" + barKeyH + "px;border-radius:" + barKeyR + "px"
-    this.barStyle = barBase + ";background-color:" + FN_BG + ";border-color:" + KEY_BORDER
+    this.barStyle = barBase + ";background-color:" + FN_BG
     // значок стирания — PNG 100x80, пропорции родные
     const ih = Math.round(barKeyH * BS_ICON_H)
     this.bsIconStyle = "width:" + Math.round(ih * BS_ICON_RATIO) + "px;height:" + ih + "px"
@@ -347,12 +364,12 @@ export default {
     this.fsStyle = "font-size:" + fs + "px"
     this.r2Style = "margin-left:" + Math.round(pitch / 2) + "px"
     this.r3Style = "margin-left:" + pitch + "px"
-    // панель знаков: 4 круглые клавиши в ряд, как у нижнего ряда, но фон
+    // панель знаков: 3 квадратные клавиши в ряд, как у нижнего ряда, но фон
     // буквенных клавиш; высота — по числу строк
-    const symKeyW = Math.floor((w - 4) / 4) - 2
+    const symKeyW = Math.floor((w - 4) / 3) - 2
     const symKeyH = symKeyW
-    const symKeyR = Math.round(symKeyH / 2)
-    this.symStyle = "width:" + symKeyW + "px;height:" + symKeyH + "px;border-radius:" + symKeyR + "px;background-color:" + KEY_BG + ";border-color:" + KEY_BORDER
+    const symKeyR = Math.round(symKeyH * KEY_R)
+    this.symStyle = "width:" + symKeyW + "px;height:" + symKeyH + "px;border-radius:" + symKeyR + "px;background-color:" + KEY_BG
     this.symFsStyle = "font-size:" + Math.max(KEY_FS_MIN, Math.round(symKeyH * 0.46)) + "px"
     this.symsH = SYM_ROWS.length * (symKeyH + 8) + 8
 
@@ -541,8 +558,8 @@ export default {
 }
 
 .send-arrow {
-  width: 38px;
-  height: 26px;
+  width: 44px;
+  height: 32px;
   object-fit: contain;
 }
 
@@ -586,9 +603,6 @@ export default {
   padding-right: 2px;
 }
 
-.kbscroll {
-}
-
 .bar-icon {
   object-fit: contain;
 }
@@ -622,7 +636,6 @@ export default {
   justify-content: center;
   align-items: center;
   background-color: #292827;
-  border: 1px solid #55524e;
 }
 
 .fn {
@@ -636,25 +649,24 @@ export default {
 }
 
 .toggle-item {
-  height: 46px;
+  height: 54px;
   padding-top: 6px;
   justify-content: center;
   align-items: center;
 }
 
 .toggle {
-  height: 40px;
-  padding-left: 22px;
-  padding-right: 22px;
-  border-radius: 20px;
+  height: 48px;
+  padding-left: 26px;
+  padding-right: 26px;
+  border-radius: 15px;
   background-color: #1f1e1d;
-  border: 1px solid #55524e;
   justify-content: center;
   align-items: center;
 }
 
 .toggle-text {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: bold;
   color: #ffffff;
   text-align: center;

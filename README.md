@@ -72,10 +72,9 @@ flowchart LR
 
 | Путь | Что это |
 |---|---|
-| `NOW VERSION/QwenMFBoost/` | Quick app часов (VelaOS): `src/app.ux` — состояние, синхронизация, переносы текста; `src/pages/chats` — список чатов; `src/pages/index` — клавиатура и отправка; `src/pages/detail` — экран чата |
-| `NOW VERSION/QwenappMF/` | Android-приложение-мост (Java, без appcompat): `BridgeService`, `MainActivity`, `ChatActivity`, `SettingsActivity`, `PhoneChats`, `ChatImages`, `SecretStore` … |
-| `NOW VERSION/QwenappMF/sdk-patch/d.java` | Исходник переписанного класса Xiaomi Wearable SDK (см. «Мосты» в DEVNOTES) |
-| `OLD VERSIONS/` | Архив старых версий (Notify-ветка) |
+| `QwenMFBoost/` | Quick app часов (VelaOS): `src/app.ux` — состояние, синхронизация, переносы текста; `src/pages/chats` — список чатов; `src/pages/index` — клавиатура и отправка; `src/pages/detail` — экран чата |
+| `QwenappMF/` | Android-приложение-мост (Java, без appcompat): `BridgeService`, `MainActivity`, `ChatActivity`, `SettingsActivity`, `PhoneChats`, `ChatImages`, `SecretStore` … |
+| `QwenappMF/sdk-patch/d.java` | Исходник переписанного класса Xiaomi Wearable SDK (см. «Мосты» в DEVNOTES) |
 | `docs/` | Картинки и [заметки по разработке](docs/DEVNOTES.md) |
 
 ## Сборка
@@ -83,11 +82,11 @@ flowchart LR
 ### Часы (VelaOS quick app)
 
 Нужны Node.js и `aiot-toolkit` (ставится через `npm install`). Для release-сборки нужен ключ
-подписи в `NOW VERSION/QwenMFBoost/sign/release/` — в репозиторий он не входит (AIoT IDE
+подписи в `QwenMFBoost/sign/release/` — в репозиторий он не входит (AIoT IDE
 создаёт его сама при первой сборке).
 
 ```bash
-cd "NOW VERSION/QwenMFBoost"
+cd QwenMFBoost
 npm install
 npx aiot build     # debug   → dist/com.application.watch.demo.debug.<version>.rpk
 npx aiot release   # release → dist/com.application.watch.demo.release.<version>.rpk
@@ -98,13 +97,13 @@ npx aiot release   # release → dist/com.application.watch.demo.release.<versio
 Нужны JDK 17 и Android SDK (compileSdk 34, buildTools 34.0.0).
 
 ```bash
-cd "NOW VERSION/QwenappMF"
+cd QwenappMF
 echo "sdk.dir=/path/to/android-sdk" > local.properties
 ./gradlew assembleRelease
 # → app/build/outputs/apk/release/app-release.apk
 ```
 
-Release-подпись задаётся локально в `NOW VERSION/QwenappMF/keystore.properties` (файл в
+Release-подпись задаётся локально в `QwenappMF/keystore.properties` (файл в
 `.gitignore`, в репозиторий не входит):
 
 ```properties
@@ -143,7 +142,7 @@ keyPassword=…
 
 [MIT](LICENSE) — делайте что хотите, ссылка на автора приветствуется.
 
-**Сторонние компоненты.** В `NOW VERSION/QwenappMF/app/libs/` лежит `xms-wearable-lib_1.4_release.aar` —
+**Сторонние компоненты.** В `QwenappMF/app/libs/` лежит `xms-wearable-lib_1.4_release.aar` —
 проприетарная библиотека Xiaomi Wearable SDK с патчем (см. `sdk-patch/d.java`), необходимая
 для связи с Mi Fitness / Notify for Xiaomi. Она принадлежит Xiaomi и **не** покрывается
 лицензией MIT; если используете проект в своих целях, учитывайте это.

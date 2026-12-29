@@ -1,52 +1,50 @@
 # Заметки по разработке AIWatch
 
 > Подробные технические заметки: история решений, особенности VelaOS, протокол
-> часы ↔ телефон. Писались, когда проекты лежали в корне репозитория; актуальные
-> версии — в `NOW VERSION/`, старые — в `OLD VERSIONS/`.
+> часы ↔ телефон.
 
 Два приложения: quick app для часов (VelaOS) и Android-приложение-мост, которое держит
 связь с часами и ходит в API нейросети. Часы без интернета: печать текста, всё общение
 с ИИ идёт через телефон. Чаты хранятся на обоих устройствах и синхронизируются.
 
-## ВАЖНО: какая версия основная
+## Какая версия основная
 
-**Основная пара — `NOW VERSION/QwenappMF/` (телефон) + `NOW VERSION/QwenMFBoost/` (часы)**, версия 3.2.3,
+**Актуальная пара — `QwenappMF/` (телефон) + `QwenMFBoost/` (часы)**, версия 3.2.3,
 пакет `com.application.watch.demo` (телефон и часы одинаковый — пара связывается
 по совпадению id). Мост: **Mi Fitness** с переключателем на **Notify For Xiaomi**
-в настройках телефона. Это единственная развиваемая версия.
+в настройках телефона.
 
-`OLD VERSIONS/Qwenapp/` + `OLD VERSIONS/Qwen/` — старая Notify-версия (2.6), оставлена как запасная,
-не развивается. Изменения вносить в MF-пару.
+Старая Notify-версия (2.6) в репозиторий не входит — она осталась в истории git
+(папка `OLD VERSIONS/` удалена).
 
 ## Где что лежит
 
 | Путь | Что это |
 |---|---|
-| `NOW VERSION/QwenMFBoost/` | Quick app часов (бывший `QwenMF/`): `app.ux` (состояние, синк, wrapLines), `pages/chats` (список, вход), `pages/index` (клавиатура, отправка), `pages/detail` (экран чата) |
-| `NOW VERSION/QwenMFBoost/src/manifest.json` | пакет `com.application.watch.demo`, features router/interconnect/storage, versionCode повышать при каждой сборке |
-| `NOW VERSION/QwenappMF/` | Android-приложение (Java, без appcompat — MD3 руками) |
-| `NOW VERSION/QwenappMF/.../BridgeService.java` | Ядро: связь с часами, запросы к API, синк, названия чатов, ошибки |
-| `NOW VERSION/QwenappMF/.../PhoneChats.java` | Хранилище `filesDir/chats.json` (атомарная запись), tombstones удалений (SharedPreferences) |
-| `NOW VERSION/QwenappMF/.../ChatActivity.java` | Экран чата: пузыри MD3, фото, ошибки красной строкой |
-| `NOW VERSION/QwenappMF/.../ChatImages.java` | Фото: нормализация к JPEG ≤1280px, EXIF, base64 |
-| `NOW VERSION/QwenappMF/.../CameraFilesProvider.java` | Провайдер для камеры (authority = пакет + `.camerafiles`, менять ВМЕСТЕ с applicationId) |
-| `NOW VERSION/QwenappMF/.../SettingsActivity.java` | Base URL / модель / ключ / **переключатель моста** / «Проверить подключение» |
-| `NOW VERSION/QwenappMF/sdk-patch/d.java` | Исходник переписанного класса SDK (см. «Мосты») |
-| `NOW VERSION/QwenappMF/app/libs/xms-wearable-lib_1.4_release.aar` | **Патченная** библиотека Xiaomi (см. «Мосты») |
-| `OLD VERSIONS/Qwenapp/demotest/app-debug.apk` | Официальный демо-APK Xiaomi — источник стоковых классов SDK |
+| `QwenMFBoost/` | Quick app часов (бывший `QwenMF/`): `app.ux` (состояние, синк, wrapLines), `pages/chats` (список, вход), `pages/index` (клавиатура, отправка), `pages/detail` (экран чата) |
+| `QwenMFBoost/src/manifest.json` | пакет `com.application.watch.demo`, features router/interconnect/storage, versionCode повышать при каждой сборке |
+| `QwenappMF/` | Android-приложение (Java, без appcompat — MD3 руками) |
+| `QwenappMF/.../BridgeService.java` | Ядро: связь с часами, запросы к API, синк, названия чатов, ошибки |
+| `QwenappMF/.../PhoneChats.java` | Хранилище `filesDir/chats.json` (атомарная запись), tombstones удалений (SharedPreferences) |
+| `QwenappMF/.../ChatActivity.java` | Экран чата: пузыри MD3, фото, ошибки красной строкой |
+| `QwenappMF/.../ChatImages.java` | Фото: нормализация к JPEG ≤1280px, EXIF, base64 |
+| `QwenappMF/.../CameraFilesProvider.java` | Провайдер для камеры (authority = пакет + `.camerafiles`, менять ВМЕСТЕ с applicationId) |
+| `QwenappMF/.../SettingsActivity.java` | Base URL / модель / ключ / **переключатель моста** / «Проверить подключение» |
+| `QwenappMF/sdk-patch/d.java` | Исходник переписанного класса SDK (см. «Мосты») |
+| `QwenappMF/app/libs/xms-wearable-lib_1.4_release.aar` | **Патченная** библиотека Xiaomi (см. «Мосты») |
 
 ## Сборка
 
 ```bash
 # часы → QwenMFBoost/dist/*.rpk (перед установкой повышать versionCode!)
-cd "NOW VERSION/QwenMFBoost" && npx aiot build
+cd QwenMFBoost && npx aiot build
 
 # телефон → QwenappMF/app/build/outputs/apk/release/app-release.apk
-cd "../QwenappMF" && ./gradlew assembleRelease
+cd ../QwenappMF && ./gradlew assembleRelease
 ```
 
 Нужны JDK 17 и Android SDK (compileSdk 34, buildTools 34.0.0). Release-подпись задаётся локально в
-`NOW VERSION/QwenappMF/keystore.properties` и не хранится в Gradle-файле. Debug-сборка
+`QwenappMF/keystore.properties` и не хранится в Gradle-файле. Debug-сборка
 использует стандартный debug-ключ Android.
 `versionName` синхронизирована между платформами; `versionCode` у каждой
 платформы свой. Текущий код часов — 119, Android — 54. Перед установкой обновляйте code
@@ -209,7 +207,7 @@ Tombstones: часы `app.ux _deleted` (до 50, `@system.storage`), телеф�
   отсутствуют и рисуются квадратами: кнопка обновления подписана «Обн»,
    фото — «Фото», эмодзи в промте запрещены.
    Кнопка отправки при непустом вводе показывает PNG-стрелку вправо
-   (`NOW VERSION/QwenMFBoost/src/common/send-arrow.png`, rpk 59): изображение не зависит
+   (`QwenMFBoost/src/common/send-arrow.png`, rpk 59): изображение не зависит
    от шрифта. При пустом вводе остаётся «в чат».
    В rpk 60 стрелка удлинена до 40×32 px; кнопка обновления в списке чатов
    использует PNG `common/refresh.png` (28×28 px), при синхронизации — «...».

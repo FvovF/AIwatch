@@ -8,5 +8,13 @@ build/
 *.log
 *.apk
 *.rpk
-**/keystore.properties
 
+# подписи, ключи и локальные настройки — в репозиторий не попадают
+**/keystore.properties
+local.properties
+*.jks
+*.p12
+*.keystore
+*.pem
+sign/
+secrets.xml
